@@ -1,3 +1,4 @@
+import type { ChainState } from "../chain/tabChain.ts";
 import type { AuthorityKey } from "../swig/keys.ts";
 import type { Permission } from "../swig/permissions.ts";
 import type { Token, WalletView } from "../swig/wallet.ts";
@@ -50,7 +51,14 @@ export interface SavedWallet {
   readonly receipts: readonly Receipt[];
 }
 
-const STORAGE_KEY = "swig-simulator:swig";
+/** The two only make sense together, so they are written together. */
+interface Saved {
+  readonly wallet: SavedWallet;
+  /** Null when the chain is a surfpool, which remembers by itself. */
+  readonly chain: ChainState | null;
+}
+
+const STORAGE_KEY = "swig-simulator";
 
 function replaceBigint(_key: string, value: unknown): unknown {
   return typeof value === "bigint" ? { $bigint: value.toString() } : value;
@@ -81,19 +89,29 @@ function isSavedWallet(value: unknown): value is SavedWallet {
   );
 }
 
-export function readSaved(): SavedWallet | null {
+function isSaved(value: unknown): value is Saved {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "chain" in value &&
+    "wallet" in value &&
+    isSavedWallet(value.wallet)
+  );
+}
+
+export function readSaved(): Saved | null {
   const text = localStorage.getItem(STORAGE_KEY);
   if (text === null) return null;
   try {
     const value: unknown = JSON.parse(text, reviveBigint);
-    return isSavedWallet(value) ? value : null;
+    return isSaved(value) ? value : null;
   } catch {
     // Not something this app wrote. Starting over is the only useful reading of it.
     return null;
   }
 }
 
-export function writeSaved(saved: SavedWallet | null): void {
+export function writeSaved(saved: Saved | null): void {
   if (saved === null) localStorage.removeItem(STORAGE_KEY);
   else localStorage.setItem(STORAGE_KEY, JSON.stringify(saved, replaceBigint));
 }

@@ -3,8 +3,8 @@
 See how a swig works: create one, let an app in with a limit, and move a slider to watch what the app
 can and cannot take. No code.
 
-Every attempt is a real transaction against the real Swig program, on a copy of Solana mainnet that
-runs on your machine. Nothing touches mainnet.
+The real Swig program decides every attempt, on a small Solana chain that runs inside the page. What it
+allows is sent there as a transaction. There is no server, and nothing touches mainnet.
 
 ## Start
 
@@ -15,18 +15,10 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:5420. `pnpm dev` starts both the mainnet fork and the web app, and stopping it
-stops both.
+Open http://localhost:5420. It needs a browser with 64-bit WebAssembly memory: Chrome or Firefox.
+Safari does not have that yet, and neither does any browser on an iPhone.
 
-The fork needs [surfpool](https://github.com/solana-foundation/surfpool) 1.12.0 or newer, because
-older versions cannot run Swig's current mainnet build. If yours is older or missing, the first start
-downloads the official release (about 32 MB) into `.surfpool/`, checks its checksum and uses that
-copy. Your own install is left alone.
-
-| Variable                      | Use                                                                    |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| `SURFPOOL_BIN`                | Path of the surfpool to run                                            |
-| `SURFPOOL_DATASOURCE_RPC_URL` | Mainnet RPC to copy accounts from. Set it if the public one limits you |
+To publish it, `pnpm build` and serve `dist` from any static host.
 
 ## The story
 
@@ -41,7 +33,8 @@ copy. Your own install is left alone.
 4. **Press play, or move the slider**: three months go by, one week at a time. Money flies from the
    swig into each app's limit and on to its page, or bounces back when it does not fit. In week 7
    Arcade is hacked, and the thief goes for everything. Slide back to look at an earlier week.
-5. **Read the transactions** below it. Each one opens to show what changed, and the program's log.
+5. **Read the transactions** below it, with their signatures. Each one opens to show what changed, and
+   the program's log. What was refused is never sent, so it has no signature.
 
 The apps are examples, and so are their pages. Taking money is a transfer to an address made for that
 app, and nothing is really invested. Social login and "another program" are approved by a stand-in
@@ -76,27 +69,36 @@ Secp256r1 and program), each with or without sessions.
   length is `SLOT_MS` in `src/chain/config.ts`. A month is 30 days.
 - **Limits that only pay one address refill later.** The program counts their window from the first
   payment, not from the start of the month. The slider's tries are spaced so that they fit.
-- **Restarting the chain clears it.** Your last swig is gone and you create a new one.
+- **Every visitor has their own chain**, with its own time. It is saved in the browser with your swig,
+  so both are still there after a reload.
+- **Tokens are a fixed list**, because public mainnet servers do not answer web pages.
 - **Keys are test keys**, kept unencrypted in the browser's local storage. Never send real funds to
   them.
 - **Oracle limits are missing** because the mainnet program does not have them yet.
 
 ## Work on it
 
-| Folder      | Holds                                              |
-| ----------- | -------------------------------------------------- |
-| `scripts`   | Starts surfpool and the web app                    |
-| `src/chain` | Clock, time travel, balances, sending transactions |
-| `src/swig`  | Permissions, keys, instructions, reading a wallet  |
-| `src/app`   | State, the story, examples, wording, explanations  |
-| `src/ui`    | React components and styles                        |
+| Folder      | Holds                                               |
+| ----------- | --------------------------------------------------- |
+| `src/chain` | The chain in the page: time, balances, transactions |
+| `src/swig`  | Permissions, keys, instructions, reading a wallet   |
+| `src/app`   | State, the story, examples, wording, explanations   |
+| `src/ui`    | React components and styles                         |
+| `runtime`   | The Rust source of that chain                       |
 
 ```sh
-pnpm test        # every permission and key type against the real program
+pnpm test        # every permission and key type, on both chains
 pnpm typecheck
 pnpm lint
 pnpm build
 ```
 
-The first test run saves the accounts it needs from mainnet into `.surfpool/`. After that, tests run
-offline.
+The chain is [LiteSVM](https://github.com/LiteSVM/litesvm), built for browsers from `runtime`. The tests
+run on it and again on [surfpool](https://github.com/solana-foundation/surfpool), to check that both
+decide the same. If you have no surfpool 1.12.0 or newer, the first run downloads the official release
+(about 32 MB) into `.surfpool/`.
+
+```sh
+pnpm accounts    # copy the newest Swig program and tokens from mainnet
+pnpm runtime     # rebuild the chain after a change in `runtime`; needs rustup
+```

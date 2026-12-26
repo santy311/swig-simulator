@@ -1,5 +1,6 @@
-import { CircleCheck, CircleMinus, CircleX, Copy } from "lucide-react";
+import { Check, CircleCheck, CircleMinus, CircleX, Copy } from "lucide-react";
 import { useState } from "react";
+import { shorten } from "../app/format.ts";
 import { tell } from "../app/narration.ts";
 import type { Outcome, Receipt } from "../app/receipts.ts";
 import type { SavedWallet } from "../app/saved.ts";
@@ -11,6 +12,22 @@ function OutcomeIcon({ kind }: { readonly kind: Outcome["kind"] }) {
   if (kind === "allowed") return <CircleCheck size={16} aria-label="Allowed" />;
   if (kind === "refused") return <CircleX size={16} aria-label="Refused" />;
   return <CircleMinus size={16} aria-label="Skipped" />;
+}
+
+/** The whole signature. Click it to copy it. */
+function Signature({ signature }: { readonly signature: string }) {
+  const [isCopied, setCopied] = useState(false);
+  const Icon = isCopied ? Check : Copy;
+  const copy = async () => {
+    await navigator.clipboard.writeText(signature);
+    setCopied(true);
+  };
+  return (
+    <button type="button" className="signature" title="Copy signature" onClick={copy}>
+      <code>{signature}</code>
+      <Icon size={14} aria-label={isCopied ? "Copied" : "Copy"} />
+    </button>
+  );
 }
 
 interface TransactionProps {
@@ -28,6 +45,9 @@ function Transaction({ saved, receipt }: TransactionProps) {
           <OutcomeIcon kind={outcome.kind} />
         </span>
         <span className="receipt-text">{tell(saved.roles, receipt).text}</span>
+        {outcome.kind === "allowed" && (
+          <code className="receipt-signature">{shorten(outcome.signature)}</code>
+        )}
         <span className="receipt-when">
           {week === null ? "Before" : week === 0 ? "Start" : `Week ${week}`}
         </span>
@@ -48,19 +68,12 @@ function Transaction({ saved, receipt }: TransactionProps) {
         )}
         {outcome.kind === "refused" && (
           <p>
-            {outcome.explanation.reason} <code>{outcome.explanation.technical}</code>
+            {outcome.explanation.reason} It was not sent, so it has no signature.{" "}
+            <code>{outcome.explanation.technical}</code>
           </p>
         )}
         {outcome.kind === "skipped" && <p>Nothing was sent to the chain.</p>}
-        {outcome.kind === "allowed" && (
-          <button
-            type="button"
-            className="link"
-            onClick={() => navigator.clipboard.writeText(outcome.signature)}
-          >
-            <Copy size={12} aria-hidden /> Copy signature
-          </button>
-        )}
+        {outcome.kind === "allowed" && <Signature signature={outcome.signature} />}
         {logs.length > 0 && (
           <details className="logs">
             <summary>Program log</summary>

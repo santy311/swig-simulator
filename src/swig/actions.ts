@@ -64,7 +64,7 @@ import { type SubAccountRef, type Token, tokenAccountOf, tokenProgramId } from "
 
 const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 
-/** A large mainnet validator. Its vote account is mirrored into the local chain when first used. */
+/** A large mainnet validator. Its vote account is in `accounts.json`. */
 const VALIDATOR = new PublicKey("he1iusunGwqrNtafDtLdhsUQDFvo13z9sUa36PauBtk");
 
 /** Everything a role can attempt. `null` token means SOL. Amounts are base units. */

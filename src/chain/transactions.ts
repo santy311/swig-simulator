@@ -6,7 +6,7 @@ import {
   TransactionMessage,
   VersionedTransaction,
 } from "@solana/web3.js";
-import { connection, setLamports } from "./surfpool.ts";
+import { connection } from "./connection.ts";
 
 export interface TransactionRequest {
   readonly instructions: readonly TransactionInstruction[];
@@ -31,24 +31,7 @@ export interface SentTransaction {
 const COMPUTE_LIMIT = 1_000_000;
 const CONFIRM_TIMEOUT_MS = 15_000;
 
-const KEY_LAMPORTS = 1_000_000_000n;
-const knownKeys = new Set<string>();
-
-/**
- * Keys made here have no account anywhere, and the fork asks mainnet about a missing account every
- * time. That is slow, and runs into the public RPC's limits. So each key gets an account once.
- */
-async function introduce({ signers }: TransactionRequest): Promise<void> {
-  for (const { publicKey } of signers) {
-    const address = publicKey.toBase58();
-    if (knownKeys.has(address)) continue;
-    await setLamports(publicKey, KEY_LAMPORTS);
-    knownKeys.add(address);
-  }
-}
-
 async function compile(request: TransactionRequest): Promise<VersionedTransaction> {
-  await introduce(request);
   const { blockhash } = await connection.getLatestBlockhash();
   const message = new TransactionMessage({
     payerKey: request.sponsor.publicKey,
@@ -117,5 +100,5 @@ export async function execute(
     }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
-  throw new Error("The local chain did not confirm the transaction. Is surfpool still running?");
+  throw new Error("The chain did not confirm the transaction.");
 }

@@ -2,7 +2,9 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { MINIMUM_SURFPOOL, RPC_PORT, SLOT_MS, TPU_PORT, WS_PORT } from "../src/chain/config.ts";
+
+/** SBPF v3 programs such as Swig fail with `InvalidProgramForExecution` on older releases. */
+const MINIMUM_SURFPOOL = "1.12.0";
 
 const WORK_DIR = resolve(import.meta.dirname, "../.surfpool");
 const RELEASES = "https://github.com/solana-foundation/surfpool/releases/download";
@@ -57,12 +59,11 @@ export async function findSurfpool(): Promise<string> {
   return binary;
 }
 
-/** `source` is where accounts come from: arguments for mainnet, a custom RPC, or a snapshot. */
 export function startChain(
   surfpool: string,
   ports: { readonly rpc: number; readonly ws: number; readonly tpu: number },
   slotMs: number,
-  source: readonly string[],
+  accountsFile: string,
 ): ChildProcess {
   return spawn(
     surfpool,
@@ -73,23 +74,8 @@ export function startChain(
       ...["--slot-time", String(slotMs), "--log-level", "warn"],
       ...["--log-path", join(WORK_DIR, "logs", String(ports.rpc))],
       ...["--no-tui", "--no-studio", "--no-deploy"],
-      ...source,
+      ...["--offline", "--snapshot", accountsFile],
     ],
     { stdio: ["ignore", "ignore", "inherit"] },
   );
-}
-
-export async function startMainnetFork(): Promise<ChildProcess> {
-  const datasource = process.env.SURFPOOL_DATASOURCE_RPC_URL;
-  return startChain(
-    await findSurfpool(),
-    { rpc: RPC_PORT, ws: WS_PORT, tpu: TPU_PORT },
-    SLOT_MS,
-    datasource === undefined ? ["--network", "mainnet"] : ["--rpc-url", datasource],
-  );
-}
-
-if (import.meta.main) {
-  const chain = await startMainnetFork();
-  chain.on("exit", (code) => process.exit(code ?? 1));
 }

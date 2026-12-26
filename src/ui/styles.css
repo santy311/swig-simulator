@@ -441,10 +441,46 @@ select.blank {
   min-width: 0;
 }
 
-.receipt-when {
+.receipt-when,
+.receipt-signature {
   color: var(--ink-soft);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+.receipt-when {
+  min-width: 56px;
+  text-align: right;
+}
+
+.receipt-signature {
+  font-size: 12px;
+  line-height: inherit;
+}
+
+.signature {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 12px;
+  text-align: left;
+}
+
+.signature:hover {
+  color: var(--ink);
+}
+
+.signature code {
+  overflow-wrap: anywhere;
+}
+
+.signature svg {
+  flex: none;
 }
 
 .receipt-body {
@@ -741,9 +777,9 @@ select.blank {
   margin-top: 8px;
 }
 
-.token-form {
-  display: grid;
-  justify-items: start;
+.token-choices {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding-top: 8px;
 }
@@ -1833,6 +1869,11 @@ select.blank {
 }
 
 @media (max-width: 560px) {
+  /* No room in the row. It is still there when the row is open. */
+  .receipt-signature {
+    display: none;
+  }
+
   .home {
     padding: 0 16px 40px;
   }

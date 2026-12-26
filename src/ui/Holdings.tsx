@@ -1,11 +1,10 @@
 import { ChevronDown, Lock, Plus } from "lucide-react";
-import { type FormEvent, useState } from "react";
 import { formatAsset, shorten } from "../app/format.ts";
 import { addressName, roleName, subAccountName, tokenOf } from "../app/names.ts";
 import { addMoney, addToken, type OpenWallet, openVault, useSimulator } from "../app/store.ts";
-import { USDC } from "../app/tokens.ts";
+import { MORE_TOKENS, USDC } from "../app/tokens.ts";
 import { describeSlots } from "../chain/duration.ts";
-import type { WalletView } from "../swig/wallet.ts";
+import type { Token, WalletView } from "../swig/wallet.ts";
 
 const TEN_SOL = 10_000_000_000n;
 
@@ -16,41 +15,26 @@ const STAKE_WORDS = {
   withdrawable: "ready to withdraw",
 } as const;
 
-function AddTokenForm() {
-  const [symbol, setSymbol] = useState("");
-  const [mint, setMint] = useState("");
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    await addToken(symbol.trim(), mint.trim());
-    setSymbol("");
-    setMint("");
-  };
+function AddToken({ held }: { readonly held: readonly Token[] }) {
+  const isBusy = useSimulator((state) => state.busy !== null);
+  const rest = MORE_TOKENS.filter((token) => !held.some(({ mint }) => mint === token.mint));
+  if (rest.length === 0) return null;
   return (
     <details>
       <summary className="link">Add a token</summary>
-      <form className="token-form" onSubmit={submit}>
-        <input
-          className="field"
-          aria-label="Name"
-          placeholder="Name, like BONK"
-          value={symbol}
-          onChange={(event) => setSymbol(event.target.value)}
-        />
-        <input
-          className="field"
-          aria-label="Mint address"
-          placeholder="Mainnet mint address"
-          value={mint}
-          onChange={(event) => setMint(event.target.value)}
-        />
-        <button
-          type="submit"
-          className="button"
-          disabled={symbol.trim() === "" || mint.trim().length < 32}
-        >
-          Add
-        </button>
-      </form>
+      <div className="token-choices">
+        {rest.map((token) => (
+          <button
+            key={token.mint}
+            type="button"
+            className="button"
+            disabled={isBusy}
+            onClick={() => addToken(token)}
+          >
+            {token.symbol}
+          </button>
+        ))}
+      </div>
     </details>
   );
 }
@@ -168,7 +152,7 @@ export function Holdings({ wallet, view, slot }: HoldingsProps) {
       {view.rentClaimer !== null && (
         <p className="soft">Freed rent goes to {addressName(saved, view, view.rentClaimer)}</p>
       )}
-      <AddTokenForm />
+      <AddToken held={saved.tokens} />
       {view.vault === null && (
         <button type="button" className="link" disabled={isBusy} onClick={openVault}>
           Open a vault in another program

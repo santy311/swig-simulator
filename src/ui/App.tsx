@@ -1,11 +1,10 @@
 import { RotateCcw, X } from "lucide-react";
 import { type ReactNode, useDeferredValue, useEffect, ViewTransition } from "react";
-import { connect, dismissProblem, startOver, tick, useSimulator } from "../app/store.ts";
+import { connect, dismissProblem, startOver, useSimulator } from "../app/store.ts";
+import { canRunHere } from "../chain/tabAssets.ts";
 import { Home } from "./Home.tsx";
 import { ControlTile } from "./Tile.tsx";
 import { Welcome } from "./Welcome.tsx";
-
-const TICK_MS = 1_000;
 
 function Message({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
@@ -21,13 +20,17 @@ function Screen() {
   const stage = useDeferredValue(useSimulator((state) => state.stage));
   switch (stage.kind) {
     case "connecting":
-      return <Message title="Connecting…">{null}</Message>;
-    case "offline":
-      return (
-        <Message title="Your local chain is not running">
-          <p>
-            Run <code>pnpm dev</code> in the project folder.
-          </p>
+      return <Message title="Loading…">{null}</Message>;
+    case "failed":
+      return canRunHere() ? (
+        <Message title="The simulator did not load">
+          <button type="button" className="button" onClick={() => location.reload()}>
+            Try again
+          </button>
+        </Message>
+      ) : (
+        <Message title="This browser cannot run the simulator">
+          <p>Open it in Chrome or Firefox on a computer.</p>
         </Message>
       );
     case "choosing":
@@ -53,8 +56,6 @@ export function App() {
   const problem = useSimulator((state) => state.problem);
   useEffect(() => {
     connect();
-    const timer = setInterval(tick, TICK_MS);
-    return () => clearInterval(timer);
   }, []);
   return (
     <div className="app">

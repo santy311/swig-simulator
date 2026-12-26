@@ -1,7 +1,14 @@
 import { Keypair, PublicKey } from "@solana/web3.js";
 import { findSwigPda, getCreateSwigInstruction } from "@swig-wallet/classic";
 import { create } from "zustand";
-import { connection, readClock, setLamports, setTokenBalance, travel } from "../chain/surfpool.ts";
+import {
+  readChain,
+  readClock,
+  restoreChain,
+  setLamports,
+  setTokenBalance,
+  travel,
+} from "../chain/connection.ts";
 import { execute, simulate, type Verdict } from "../chain/transactions.ts";
 import { type Action, ActionError, buildAction, openVaultInstructions } from "../swig/actions.ts";
 import { walletAddress } from "../swig/addresses.ts";
@@ -54,7 +61,8 @@ export interface OpenWallet {
 
 export type Stage =
   | { readonly kind: "connecting" }
-  | { readonly kind: "offline" }
+  /** The chain could not be started in this browser. */
+  | { readonly kind: "failed" }
   | { readonly kind: "choosing"; readonly note: string | null }
   | { readonly kind: "creating"; readonly control: ControlId }
   | { readonly kind: "open"; readonly wallet: OpenWallet };
@@ -99,7 +107,7 @@ export function openWallet(): OpenWallet {
 }
 
 export function show(saved: SavedWallet, view: WalletView): void {
-  writeSaved(saved);
+  writeSaved({ wallet: saved, chain: readChain() });
   setState({ stage: { kind: "open", wallet: { saved, view } } });
 }
 
@@ -134,7 +142,6 @@ async function readWallet(saved: Omit<SavedWallet, "start">): Promise<WalletView
 }
 
 function messageOf(error: unknown): string {
-  if (error instanceof TypeError) return "The local chain is not answering. Is it still running?";
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -168,33 +175,21 @@ export async function connect(): Promise<void> {
   try {
     await readClock();
     const saved = readSaved();
-    const view = saved === null ? null : await readWallet(saved);
-    if (saved !== null && view !== null) {
-      show(saved, view);
-      setState({ page: firstPage(saved), isSigning: false });
-      showNow();
-      return;
+    if (saved !== null) {
+      restoreChain(saved.chain);
+      const { wallet } = saved;
+      const view = await readWallet(wallet);
+      if (view !== null) {
+        show(wallet, view);
+        setState({ page: firstPage(wallet), isSigning: false });
+        showNow();
+        return;
+      }
     }
-    const note =
-      saved === null
-        ? null
-        : "The local chain was restarted, so your last swig is gone. Create a new one.";
     writeSaved(null);
-    setState({ stage: { kind: "choosing", note } });
+    setState({ stage: { kind: "choosing", note: null } });
   } catch {
-    setState({ stage: { kind: "offline" } });
-  }
-}
-
-/** Notices when the chain goes away or comes back. */
-export async function tick(): Promise<void> {
-  const { stage, busy } = getState();
-  if (busy !== null || stage.kind === "creating" || stage.kind === "connecting") return;
-  try {
-    await readClock();
-    if (stage.kind === "offline") await connect();
-  } catch {
-    if (stage.kind !== "offline") setState({ stage: { kind: "offline" } });
+    setState({ stage: { kind: "failed" } });
   }
 }
 
@@ -253,7 +248,7 @@ async function createWallet(control: ControlId): Promise<OpenWallet> {
     ],
   });
   if (verdict.kind === "refused") {
-    throw new Error("The chain refused to create the wallet. Restart surfpool and try again.");
+    throw new Error("The chain refused to create the wallet.");
   }
   const wallet = walletAddress(findSwigPda(id));
   await setLamports(wallet, 100n * SOL);
@@ -499,37 +494,16 @@ export function addMoney(asset: string | null, amount: bigint): Promise<void> {
   });
 }
 
-const MINT_DECIMALS_OFFSET = 44;
-const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
-const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
-
-/** Any mainnet token works: the local chain copies its mint the first time it is read. */
-export function addToken(symbol: string, mint: string): Promise<void> {
-  return whileBusy("Looking up the token", async () => {
+export function addToken(token: Token): Promise<void> {
+  return whileBusy("Adding the token", async () => {
     const { saved } = openWallet();
-    if (saved.tokens.some((token) => token.mint === mint)) {
-      throw new Error("That token is already here.");
-    }
-    const account = await connection.getAccountInfo(new PublicKey(mint));
-    const owner = account?.owner.toBase58();
-    if (account == null || (owner !== TOKEN_PROGRAM && owner !== TOKEN_2022_PROGRAM)) {
-      throw new Error("There is no token at that address on mainnet.");
-    }
-    const decimals = account.data[MINT_DECIMALS_OFFSET];
-    if (decimals === undefined) throw new Error("That address is not a token.");
-    const token: Token = {
-      mint,
-      symbol,
-      decimals,
-      program: owner === TOKEN_PROGRAM ? "token" : "token-2022",
-    };
     const next = { ...saved, tokens: [...saved.tokens, token] };
     const owners = [
       walletAddress(configOf(saved)),
       ...saved.contacts.map((contact) => new PublicKey(contact.address)),
     ];
     for (const address of owners) {
-      await setTokenBalance(address, new PublicKey(mint), 0n, tokenProgramId(token));
+      await setTokenBalance(address, new PublicKey(token.mint), 0n, tokenProgramId(token));
     }
     const view = await readWallet(next);
     if (view !== null) show(next, view);

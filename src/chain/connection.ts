@@ -1,11 +1,22 @@
 import { Connection, PublicKey } from "@solana/web3.js";
-import { RPC_PORT, WS_PORT } from "./config.ts";
+import { openTabChain } from "./tabAssets.ts";
+import { type ChainState, fetchFrom, type TabChain } from "./tabChain.ts";
 
-export const RPC_URL = import.meta.env.VITE_RPC_URL ?? `http://127.0.0.1:${RPC_PORT}`;
+/** Tests also run against a surfpool, to check the chain in this tab. The app never sets this. */
+const SURFPOOL_URL = import.meta.env.VITE_RPC_URL;
+const RPC_URL = SURFPOOL_URL ?? "http://this-tab.invalid";
+let tab: TabChain | null = null;
+
+async function openTab(): Promise<TabChain> {
+  tab = await openTabChain();
+  return tab;
+}
+
+const ask = SURFPOOL_URL === undefined ? fetchFrom(openTab()) : fetch;
 
 export const connection = new Connection(RPC_URL, {
   commitment: "processed",
-  wsEndpoint: `ws://127.0.0.1:${WS_PORT}`,
+  fetch: ask,
   disableRetryOnRateLimit: true,
 });
 
@@ -22,7 +33,7 @@ export interface ChainClock {
 /** What the program sees as "now". `getSlot` can run ahead of it right after time travel. */
 export async function readClock(): Promise<ChainClock> {
   const account = await connection.getAccountInfo(CLOCK_SYSVAR);
-  if (account === null) throw new Error("The local chain has no clock account.");
+  if (account === null) throw new Error("The chain has no clock account.");
   return {
     slot: account.data.readBigUInt64LE(0),
     epoch: account.data.readBigUInt64LE(16),
@@ -31,7 +42,7 @@ export async function readClock(): Promise<ChainClock> {
 }
 
 async function cheatcode(method: string, params: readonly unknown[]): Promise<void> {
-  const response = await fetch(RPC_URL, {
+  const response = await ask(RPC_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
@@ -53,7 +64,7 @@ export async function travel(slots: bigint): Promise<ChainClock> {
   for (;;) {
     const clock = await readClock();
     if (clock.slot >= target) return clock;
-    if (Date.now() > deadline) throw new Error("The local chain did not reach the requested time.");
+    if (Date.now() > deadline) throw new Error("The chain did not reach the requested time.");
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
@@ -74,4 +85,13 @@ export async function setTokenBalance(
     { amount: Number(amount) },
     tokenProgram.toBase58(),
   ]);
+}
+
+/** What to remember of the chain in this tab. A surfpool remembers by itself. */
+export function readChain(): ChainState | null {
+  return tab?.state() ?? null;
+}
+
+export function restoreChain(state: ChainState | null): void {
+  if (state !== null) tab?.restore(state);
 }

@@ -13,7 +13,7 @@ import {
   SolPublicKey,
   Swig,
 } from "@swig-wallet/classic";
-import { connection, readClock } from "../chain/surfpool.ts";
+import { connection, readClock } from "../chain/connection.ts";
 import {
   STAKE_SPACE,
   stakeAddress,
