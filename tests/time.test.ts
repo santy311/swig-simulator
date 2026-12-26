@@ -1,6 +1,6 @@
 import { Keypair } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
-import { travel } from "../src/chain/surfpool.ts";
+import { travel } from "../src/chain/connection.ts";
 import { createKey } from "../src/swig/keys.ts";
 import { availableAt, refillsAt } from "../src/swig/permissions.ts";
 import {

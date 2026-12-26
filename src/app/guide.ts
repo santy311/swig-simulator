@@ -1,5 +1,5 @@
+import { readClock } from "../chain/connection.ts";
 import { SLOTS_PER_MONTH } from "../chain/duration.ts";
-import { readClock } from "../chain/surfpool.ts";
 import { type Action, ActionError } from "../swig/actions.ts";
 import { refillsAt } from "../swig/permissions.ts";
 import type { WalletView } from "../swig/wallet.ts";

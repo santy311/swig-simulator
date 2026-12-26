@@ -1,0 +1,16 @@
+[package]
+name = "agave-precompiles"
+version = "4.3.2"
+edition = "2024"
+publish = false
+
+[features]
+agave-unstable-api = []
+
+[dependencies]
+agave-feature-set = { version = "~4.3.2", features = ["agave-unstable-api"] }
+p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+solana-message = "4"
+solana-precompile-error = "3"
+solana-pubkey = { version = "4", default-features = false }
+solana-sdk-ids = "3"

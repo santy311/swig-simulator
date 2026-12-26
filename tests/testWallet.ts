@@ -1,6 +1,6 @@
 import { Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 import { findSwigPda, getCreateSwigInstruction } from "@swig-wallet/classic";
-import { readClock, setLamports, setTokenBalance } from "../src/chain/surfpool.ts";
+import { readClock, setLamports, setTokenBalance } from "../src/chain/connection.ts";
 import { execute, type Refusal } from "../src/chain/transactions.ts";
 import { type Action, buildAction, openVaultInstructions } from "../src/swig/actions.ts";
 import { walletAddress } from "../src/swig/addresses.ts";

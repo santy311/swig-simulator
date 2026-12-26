@@ -1,0 +1,6 @@
+# Browsers get a 64-bit build, because the Solana runtime assumes 64-bit pointers. Rust has no
+# ready-made standard library for that target, and building one needs nightly.
+[toolchain]
+channel = "nightly-2026-12-20"
+components = ["rust-src", "llvm-tools"]
+profile = "minimal"

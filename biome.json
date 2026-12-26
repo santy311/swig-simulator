@@ -34,5 +34,8 @@
         }
       }
     }
-  ]
+  ],
+  "files": {
+    "includes": ["**", "!src/chain/accounts.json"]
+  }
 }

@@ -8,10 +8,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node scripts/dev.ts",
-    "chain": "node scripts/chain.ts",
-    "web": "vite",
+    "dev": "vite",
     "build": "vite build",
+    "accounts": "node scripts/accounts.ts",
+    "runtime": "runtime/build.sh",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
