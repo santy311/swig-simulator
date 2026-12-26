@@ -1,0 +1,99 @@
+import type { AuthorityKey } from "../swig/keys.ts";
+import type { Permission } from "../swig/permissions.ts";
+import type { Token, WalletView } from "../swig/wallet.ts";
+import type { TryForm } from "./composer.ts";
+import type { AppId } from "./examples.ts";
+import type { Receipt } from "./receipts.ts";
+import type { ControlId } from "./story.ts";
+
+/** What a role tries to do. Whether it may is up to its permissions. */
+export interface Habit {
+  readonly form: TryForm;
+  /** How often it tries by itself. Null when only a button makes it try. */
+  readonly every: "day" | "week" | "month" | null;
+}
+
+export interface SavedRole extends Habit {
+  readonly id: number;
+  readonly name: string;
+  /** Null for the owner. */
+  readonly app: AppId | null;
+  /** Where the money it takes goes. Null for the owner. */
+  readonly address: string | null;
+  readonly key: AuthorityKey;
+  readonly sessionSecret: string | null;
+  /** As last saved. The chain only keeps what is left of a one-time budget, not where it started. */
+  readonly permissions: readonly Permission[];
+}
+
+export interface Contact {
+  readonly name: string;
+  readonly address: string;
+}
+
+/** What the browser remembers. Everything else is read from the chain. */
+export interface SavedWallet {
+  /** The wallet id the addresses derive from, as hex. */
+  readonly walletId: string;
+  /** Pays fees and rent. */
+  readonly sponsorSecret: string;
+  /** How the owner signs. */
+  readonly control: ControlId;
+  readonly roles: readonly SavedRole[];
+  /** Where the slider begins, and the swig as it was then. */
+  readonly start: { readonly slot: bigint; readonly view: WalletView };
+  readonly contacts: readonly Contact[];
+  readonly tokens: readonly Token[];
+  readonly stakeCount: number;
+  readonly hasVault: boolean;
+  /** Everything that was tried, newest first. */
+  readonly receipts: readonly Receipt[];
+}
+
+const STORAGE_KEY = "swig-simulator:swig";
+
+function replaceBigint(_key: string, value: unknown): unknown {
+  return typeof value === "bigint" ? { $bigint: value.toString() } : value;
+}
+
+function reviveBigint(_key: string, value: unknown): unknown {
+  return typeof value === "object" && value !== null && "$bigint" in value
+    ? BigInt(String(value.$bigint))
+    : value;
+}
+
+function isSavedWallet(value: unknown): value is SavedWallet {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "walletId" in value &&
+    "sponsorSecret" in value &&
+    "control" in value &&
+    "start" in value &&
+    "roles" in value &&
+    Array.isArray(value.roles) &&
+    "contacts" in value &&
+    Array.isArray(value.contacts) &&
+    "tokens" in value &&
+    Array.isArray(value.tokens) &&
+    "receipts" in value &&
+    Array.isArray(value.receipts)
+  );
+}
+
+export function readSaved(): SavedWallet | null {
+  const text = localStorage.getItem(STORAGE_KEY);
+  if (text === null) return null;
+  try {
+    const value: unknown = JSON.parse(text, reviveBigint);
+    return isSavedWallet(value) ? value : null;
+  } catch {
+    // Not something this app wrote. Starting over is the only useful reading of it.
+    return null;
+  }
+}
+
+export function writeSaved(saved: SavedWallet | null): void {
+  if (saved === null) localStorage.removeItem(STORAGE_KEY);
+  else localStorage.setItem(STORAGE_KEY, JSON.stringify(saved, replaceBigint));
+}

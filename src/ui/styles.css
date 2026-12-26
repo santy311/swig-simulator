@@ -1,0 +1,1883 @@
+:root {
+  color-scheme: light dark;
+  --page: #fafafa;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-soft: #666666;
+  --line: #ebebeb;
+  --line-strong: #c9c9c9;
+  --blank: #f1f1f1;
+  --primary: #191919;
+  --on-primary: #ffffff;
+  --accent: #257de0;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  --hue-0: #257de0;
+  --hue-1: #f47230;
+  --hue-2: #00b894;
+  --hue-3: #f2a600;
+  --hue-4: #ee7fac;
+  --hue-5: #008a17;
+  --hue-6: #6a4ce2;
+  --hue-7: #ec4647;
+  --hue-other: #8a8a8a;
+  --shadow-lifted: 0 8px 24px rgb(0 0 0 / 16%);
+  --width: 1480px;
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0f0f0f;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-soft: #9c9c9c;
+    --line: #303030;
+    --line-strong: #4a4a4a;
+    --blank: #2a2a2a;
+    --primary: #efefef;
+    --on-primary: #191919;
+    --accent: #338ced;
+    --hue-0: #338ced;
+    --hue-1: #e76624;
+    --hue-2: #00a888;
+    --hue-3: #d28e05;
+    --hue-4: #e24d8b;
+    --hue-5: #0aac23;
+    --hue-6: #9887ef;
+    --hue-7: #eb6263;
+    --hue-other: #7d7d7d;
+    --shadow-lifted: 0 8px 24px rgb(0 0 0 / 60%);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+pre,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+summary {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+code {
+  color: var(--ink-soft);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* Shell */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: var(--width);
+  min-height: 68px;
+  margin: 0 auto;
+  padding: 16px 24px;
+}
+
+.top img {
+  display: block;
+}
+
+.top .icon-button {
+  margin-left: auto;
+}
+
+.problem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 48px);
+  margin: 0 auto;
+  padding: 8px 8px 8px 16px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--critical) 12%, var(--surface));
+}
+
+.message {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+
+.message h1,
+.step h1 {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* Small parts */
+
+.soft {
+  color: var(--ink-soft);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--blank);
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--line);
+}
+
+.button.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+.button.primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--primary) 85%, var(--surface));
+}
+
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--blank);
+  color: var(--ink);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.link:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.field {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: transparent;
+}
+
+/* Sentences: words you can change look like words, with a line under them. */
+
+.sentence {
+  line-height: 2;
+}
+
+.blank {
+  max-width: 100%;
+  height: auto;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  line-height: 1.5;
+  transition: background 0.15s;
+}
+
+.sentence > .blank:first-child {
+  margin-left: -2px;
+}
+
+input.blank {
+  text-align: center;
+}
+
+select.blank {
+  appearance: none;
+  cursor: pointer;
+  field-sizing: content;
+  text-overflow: ellipsis;
+}
+
+.blank:hover {
+  border-color: var(--ink);
+  background: var(--blank);
+}
+
+.blank:focus-visible {
+  border-color: var(--accent);
+  outline: 0;
+  background: var(--blank);
+  box-shadow: 0 1px 0 var(--accent);
+}
+
+.blank[aria-invalid="true"] {
+  border-color: var(--critical);
+}
+
+.pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.card {
+  padding: 24px 28px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.rule {
+  padding: 4px 0;
+}
+
+.rule-line {
+  display: flex;
+  align-items: flex-start;
+}
+
+.rule-line .sentence {
+  flex: 1;
+  min-width: 0;
+}
+
+.rule-line .icon-button {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.rule:hover .icon-button,
+.rule:focus-within .icon-button,
+.icon-button[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .rule-line .icon-button {
+    opacity: 0.6;
+  }
+}
+
+.about {
+  padding: 2px 0 8px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.refusal {
+  margin-top: 12px;
+  color: var(--critical);
+}
+
+.meter-track {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--role, var(--accent));
+  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.meter-text {
+  padding: 4px 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* Try it */
+
+.try-line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  /* The verdict changes while you type. The rest should not move. */
+  min-height: 46px;
+}
+
+.verdict {
+  color: var(--ink-soft);
+}
+
+.verdict svg {
+  margin-right: 2px;
+  vertical-align: -3px;
+}
+
+.verdict[data-kind="allowed"] svg {
+  color: var(--good);
+}
+
+.verdict[data-kind="refused"] svg,
+.verdict [data-kind="refused"] svg {
+  color: var(--critical);
+}
+
+/* Transactions */
+
+.transactions {
+  padding: 0 28px;
+}
+
+.transactions h2 {
+  margin-bottom: 6px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.transactions > .link {
+  margin-top: 6px;
+}
+
+.receipt summary {
+  display: flex;
+  gap: 8px;
+  padding: 5px 0;
+  list-style: none;
+}
+
+.receipt summary::-webkit-details-marker {
+  display: none;
+}
+
+.receipt-icon svg {
+  display: block;
+  margin-top: 3px;
+}
+
+.receipt-icon[data-kind="allowed"] {
+  color: var(--good);
+}
+
+.receipt-icon[data-kind="refused"] {
+  color: var(--critical);
+}
+
+.receipt-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.receipt-when {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-body {
+  padding: 2px 0 12px 24px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.receipt-body table {
+  width: 100%;
+  margin-bottom: 8px;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-body th {
+  font-weight: 400;
+  text-align: left;
+}
+
+.receipt-body td {
+  text-align: right;
+}
+
+.receipt-body td:last-child {
+  color: var(--ink);
+}
+
+.logs pre {
+  max-height: 220px;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 9px;
+  background: var(--blank);
+  font-size: 11px;
+}
+
+/* The first steps: one question or one sentence, in the middle of the screen */
+
+.step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 24px 88px;
+  text-align: center;
+}
+
+.step > p {
+  max-width: 400px;
+  text-wrap: balance;
+}
+
+.step h1 {
+  text-wrap: balance;
+}
+
+.small {
+  font-size: 13px;
+}
+
+.step-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.button.plain {
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.button.plain:hover:not(:disabled) {
+  background: var(--blank);
+  color: var(--ink);
+}
+
+.options {
+  width: 100%;
+  margin: 12px 0;
+  text-align: left;
+}
+
+.options li {
+  animation: rise 0.5s both cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation-delay: calc(sibling-index() * 45ms);
+}
+
+.options button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.options button:hover {
+  background: var(--blank);
+}
+
+.options button > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.options strong,
+.row strong {
+  font-weight: 600;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.tile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+
+.tile svg:not(.ring) {
+  width: 46%;
+  height: 46%;
+}
+
+.tile[data-big="true"] {
+  width: 88px;
+  height: 88px;
+  border-radius: 26px;
+}
+
+.tile[data-colored="true"] {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--role) 14%, var(--surface));
+  color: var(--role);
+}
+
+.ring {
+  position: absolute;
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: draw 0.9s both ease-in-out;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* The swig and the apps on the left, one web page on the right */
+
+.home {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: 372px minmax(0, 1fr);
+  gap: 24px;
+  width: 100%;
+  max-width: var(--width);
+  margin: 0 auto;
+  padding: 0 24px 40px;
+}
+
+.side {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.treasury {
+  padding: 20px 24px 14px;
+}
+
+.apps {
+  margin-top: 24px;
+  padding: 0 24px;
+}
+
+.apps h2 {
+  margin-bottom: 4px;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.apps .link {
+  margin-top: 8px;
+}
+
+.balance {
+  font-size: 40px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+/* Everything besides the big number: one line until it is opened. */
+
+.holdings {
+  color: var(--ink-soft);
+}
+
+.holdings summary {
+  width: fit-content;
+  list-style: none;
+}
+
+.holdings summary::-webkit-details-marker {
+  display: none;
+}
+
+.holdings summary:hover {
+  color: var(--ink);
+}
+
+.holdings summary svg {
+  vertical-align: -2px;
+  transition: rotate 0.2s;
+}
+
+.holdings[open] > summary svg {
+  rotate: 180deg;
+}
+
+.holdings[open] {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.holdings > ul {
+  margin: 8px 0;
+}
+
+.holdings li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.holdings li span {
+  flex: 1;
+}
+
+.holdings li span::first-letter,
+.receipt-body tbody > tr > :first-child::first-letter {
+  text-transform: uppercase;
+}
+
+.holdings li strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.holdings > ul ~ * {
+  margin-top: 8px;
+}
+
+.token-form {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.members {
+  margin-top: 10px;
+}
+
+.members li,
+.apps li {
+  margin: 0 -12px;
+  border-radius: 14px;
+  animation: rise 0.5s both cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 0 14px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.row:hover {
+  background: color-mix(in oklab, var(--blank) 50%, transparent);
+}
+
+.row[aria-current="page"] {
+  background: color-mix(in oklab, var(--blank) 75%, transparent);
+}
+
+.row[aria-current="page"] .bar {
+  background: var(--line-strong);
+}
+
+.row .tile {
+  grid-row: span 2;
+}
+
+.row > .soft,
+.row-line > span {
+  font-size: 14px;
+}
+
+.row-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A web page: what an app looks like, and its role in the swig next to it */
+
+.browser {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  /* The tallest page of an example, so that time stays where it is when the page changes. */
+  min-height: 592px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  container-type: inline-size;
+}
+
+.browser-bar {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.browser-bar i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.browser-bar p {
+  width: min(360px, 60%);
+  min-height: 26px;
+  /* In the middle of the bar, not of what the three dots leave. */
+  margin: 0 auto;
+  translate: -27px;
+  border-radius: 9px;
+  background: var(--blank);
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 26px;
+  text-align: center;
+}
+
+.browser-bar svg {
+  vertical-align: -1px;
+}
+
+.empty-page {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.empty-page h2 {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.empty-page p {
+  max-width: 340px;
+  text-wrap: balance;
+}
+
+/* The page, and what is open over it, in one place: a tall popup makes the window taller. */
+.view {
+  position: relative;
+  display: grid;
+  flex: 1;
+}
+
+.view > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.popup-layer {
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: color-mix(in oklab, var(--page) 65%, transparent);
+  cursor: default;
+  animation: fade 0.2s both;
+}
+
+.popup {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  outline: 0;
+  background: none;
+  color: inherit;
+  box-shadow: var(--shadow-lifted);
+  animation: rise 0.3s both cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.popup[data-wide="true"] {
+  max-width: 600px;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.rights {
+  margin: 14px 0 8px;
+}
+
+.rights li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px 0;
+}
+
+.rights svg {
+  flex: none;
+  color: var(--role);
+  translate: 0 2px;
+}
+
+.rights li.soft svg {
+  color: inherit;
+}
+
+.site {
+  --site: color-mix(in oklab, var(--role) 8%, var(--surface));
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 472px);
+  grid-template-rows: auto 1fr;
+  gap: 20px 36px;
+  padding: 20px 28px 28px 36px;
+  background: var(--site);
+}
+
+.site header {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.site-brand {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.site-brand svg {
+  width: 20px;
+  height: 20px;
+  color: var(--role);
+}
+
+.site-status {
+  padding: 3px 12px;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.site-status::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--good);
+  content: "";
+  vertical-align: 1px;
+}
+
+.site-main {
+  padding-top: 28px;
+}
+
+.site-main h2 {
+  max-width: 13em;
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.site-main > p {
+  max-width: 420px;
+  margin-top: 10px;
+  font-size: 16px;
+}
+
+.so-far strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.so-far strong::first-letter {
+  text-transform: uppercase;
+}
+
+/* A little of each app's own voice. */
+
+.site[data-app="arcade"] .site-main h2,
+.site[data-app="trader"] .site-main h2,
+.site[data-app="own"] .site-main h2 {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: -0.05em;
+}
+
+.site[data-app="shop"] .site-main h2,
+.site[data-app="desk"] .site-main h2,
+.site[data-app="accountant"] .site-main h2 {
+  font-family: ui-serif, "New York", Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.art {
+  display: block;
+  width: min(100%, 360px);
+  margin-top: 32px;
+  overflow: visible;
+}
+
+/* Next to the words, unless a role to change is there. */
+.site > .art {
+  width: min(100%, 420px);
+  margin: 0;
+  place-self: center;
+}
+
+.site > .site-main:has(+ .art) {
+  align-self: center;
+  padding: 0 0 28px;
+}
+
+.investment {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 16px;
+}
+
+/* Three amounts high. The one in the middle is picked, the others fade out. */
+.wheel {
+  position: relative;
+  flex: none;
+  width: 132px;
+  border-radius: 12px;
+}
+
+.wheel::before {
+  position: absolute;
+  inset: var(--row) 0;
+  border-radius: 12px;
+  background: var(--surface);
+  content: "";
+}
+
+.wheel:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wheel fieldset {
+  position: relative;
+  height: calc(var(--row) * 3);
+  padding: var(--row) 0;
+  border: 0;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent -12%, #000 36%, #000 64%, transparent 112%);
+}
+
+.wheel label {
+  position: relative;
+  display: grid;
+  height: var(--row);
+  padding-right: 20px;
+  place-items: center;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  scroll-snap-align: center;
+  transition:
+    color 0.15s,
+    font-size 0.15s;
+}
+
+.wheel label:has(:checked) {
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.wheel > svg {
+  position: absolute;
+  top: calc(50% - 8px);
+  right: 12px;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+
+.site-main .step-buttons {
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.site-main .button {
+  padding: 9px 20px;
+  border-radius: 11px;
+}
+
+/* The line under the buttons comes and goes. The rest should not move. */
+.site-main .verdict {
+  min-height: 24px;
+  margin-top: 14px;
+  font-size: 15px;
+}
+
+.art-tile {
+  width: 132px;
+  height: 132px;
+  margin-top: 28px;
+  border-radius: 36px;
+}
+
+.art .solid {
+  fill: var(--role);
+}
+
+.art .mid {
+  fill: color-mix(in oklab, var(--role) 45%, var(--surface));
+}
+
+.art .pale {
+  fill: color-mix(in oklab, var(--role) 20%, var(--surface));
+}
+
+.art .paper {
+  fill: var(--surface);
+}
+
+.art .site-hole {
+  fill: var(--site);
+}
+
+.art text {
+  fill: var(--ink);
+  font-size: 16px;
+}
+
+.art .line,
+.art .thin,
+.art .check {
+  fill: none;
+  stroke: var(--role);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 7;
+}
+
+.art .thin {
+  stroke-width: 3;
+}
+
+.art .check {
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+
+.art .empty,
+.art .lost {
+  fill: none;
+  stroke: var(--role);
+  stroke-dasharray: 6 6;
+  stroke-width: 2;
+}
+
+.art .ring-chart circle {
+  fill: none;
+  stroke-width: 30;
+}
+
+.art .ring-chart .solid {
+  stroke: var(--role);
+}
+
+.art .ring-chart .mid {
+  stroke: color-mix(in oklab, var(--role) 45%, var(--surface));
+}
+
+.art .ring-chart .pale {
+  stroke: color-mix(in oklab, var(--role) 20%, var(--surface));
+}
+
+.art .typing circle {
+  animation: blink 1.4s infinite both;
+  animation-delay: calc(sibling-index() * 0.18s);
+}
+
+.art .shot {
+  animation: shoot 1.6s infinite ease-in;
+}
+
+@keyframes blink {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes shoot {
+  0%,
+  30% {
+    transform: translateY(24px);
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+
+/* What a role may do, and what it tries */
+
+.role-card {
+  align-self: start;
+  padding: 8px 22px 20px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 8%),
+    0 12px 32px rgb(0 0 0 / 7%);
+}
+
+.role-card header {
+  display: flex;
+  grid-column: auto;
+  gap: 14px;
+  align-items: center;
+  justify-content: start;
+  margin-top: 14px;
+}
+
+.role-card h2 {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+
+.role-card h2 .blank {
+  min-width: 2ch;
+  field-sizing: content;
+}
+
+.role-card h3 {
+  margin-top: 14px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.role-card > .small {
+  margin-top: 10px;
+}
+
+.role-card fieldset {
+  border: 0;
+}
+
+.role-card .step-buttons {
+  margin-top: 16px;
+}
+
+.signer {
+  margin-left: auto;
+  align-self: center;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+/* A small popup has no room for it next to the buttons. */
+.popup[data-wide="false"] .signer {
+  flex-basis: 100%;
+  margin: 8px 0 0;
+}
+
+.picker dl {
+  margin: 8px 0;
+}
+
+.picker dl > div {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.picker dt {
+  padding-top: 4px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.picker dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+}
+
+.picker-about {
+  /* Two lines, so the page stays still while you look around. */
+  min-height: 3em;
+}
+
+.chip {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: transparent;
+  font-size: 13px;
+  cursor: grab;
+  /* With a finger, tap to add. A swipe has to scroll the page. */
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.chip:hover {
+  background: var(--blank);
+}
+
+.chip[data-dragging="true"] {
+  opacity: 0.3;
+}
+
+.chip.lifted {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--shadow-lifted);
+  cursor: grabbing;
+}
+
+.home[data-dragging="true"] [data-editable="true"] {
+  outline: 1.5px dashed var(--line-strong);
+}
+
+.home[data-dragging="true"] [data-over="true"] {
+  outline: 2px solid var(--accent);
+}
+
+/* A limit: money fills it from the left, and nothing gets past the wall at its end. */
+
+.bar {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  margin-right: 20px;
+  border-radius: 4px 0 0 4px;
+  background: var(--blank);
+}
+
+.bar i {
+  display: block;
+  width: calc(var(--used) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--role);
+  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* One mark for each try that fits. */
+.bar::before {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(var(--each) * 100% - 2px),
+    var(--surface) calc(var(--each) * 100% - 2px) calc(var(--each) * 100%)
+  );
+  content: "";
+}
+
+.bar::after {
+  position: absolute;
+  top: -4px;
+  right: -3px;
+  bottom: -4px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--ink-soft);
+  content: "";
+}
+
+.bar[data-hit="true"]::after {
+  background: var(--critical);
+  animation: hit 0.5s both ease-out;
+}
+
+.bar b {
+  position: absolute;
+  top: 0;
+  left: calc(var(--used) * 100%);
+  width: min(var(--share) * 100%, (1 - var(--used)) * 100% + 18px);
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--critical);
+  transform-origin: left;
+  animation: overflow 0.56s both ease-out;
+}
+
+@keyframes overflow {
+  0% {
+    opacity: 0.9;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+@keyframes hit {
+  20% {
+    transform: translateX(5px) scaleY(1.3);
+  }
+  50% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+
+/* Money on its way */
+
+.flying {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.coin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 11px;
+  border: 1.5px solid var(--role);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lifted);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.coin[data-refused="true"] {
+  border-color: var(--critical);
+  color: var(--critical);
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+}
+
+.add:hover {
+  color: var(--ink);
+}
+
+/* Three months, week by week */
+
+.timeline {
+  --thumb: 20px;
+  --side: 58px;
+  padding: 0 28px;
+}
+
+.now {
+  display: flex;
+  gap: 14px;
+  /* Room for the title and every app's line, so the history below stays where it is. */
+  min-height: calc(28px + (var(--lines) + 1) * 24px);
+}
+
+.now > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.now h2 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  animation: rise 0.35s both ease-out;
+}
+
+.now li {
+  position: relative;
+  padding-left: 16px;
+  animation: rise 0.35s both ease-out;
+}
+
+.now li::before {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--role);
+  content: "";
+}
+
+.now li strong {
+  color: var(--critical);
+  font-weight: 600;
+}
+
+.play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  transition: scale 0.15s;
+}
+
+.play:hover {
+  scale: 1.06;
+}
+
+.play:active {
+  scale: 0.96;
+}
+
+.history {
+  margin-top: 16px;
+}
+
+.months,
+.weeks {
+  display: grid;
+  margin: 0 calc(var(--thumb) / 2) 0 calc(var(--side) + var(--thumb) / 2);
+}
+
+.months {
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 2px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.months span {
+  padding-left: 4px;
+  transition: color 0.2s;
+}
+
+.months span[data-now="true"] {
+  color: var(--ink);
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+}
+
+.history-row > span {
+  width: 44px;
+  margin-right: -44px;
+  color: var(--role);
+}
+
+.history-row > span svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0 auto;
+}
+
+.weeks {
+  flex: 1;
+  grid-template-columns: repeat(12, 1fr);
+  padding: 0;
+  list-style: none;
+}
+
+.weeks li {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 2px;
+}
+
+/* A little more air where a month starts. */
+.weeks li:nth-child(4n + 1) {
+  padding-left: 6px;
+}
+
+/* One bar for the whole month. */
+.weeks[data-every="month"] li {
+  grid-column: span 4;
+  padding-left: 6px;
+}
+
+.weeks i {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.weeks i[data-kind="allowed"] {
+  background: var(--role);
+  transform-origin: left;
+  animation: grow 0.35s both cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Seven days, close together. */
+.weeks[data-every="day"] li {
+  gap: 1px;
+  padding-right: 5px;
+}
+
+/* There is no room for a cross, so a day that was refused stands out of the row. */
+.weeks i[data-kind="refused"] {
+  height: 14px;
+  border-radius: 2px;
+  background: var(--critical);
+  animation: pop 0.35s both cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+.weeks svg {
+  color: var(--critical);
+  animation: pop 0.35s both cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes pop {
+  from {
+    scale: 0;
+  }
+}
+
+/* The browser's slider does the work, unseen: its thumb cannot glide from week to week. */
+
+.slide {
+  position: relative;
+  height: 32px;
+  margin-left: var(--side);
+}
+
+.slide input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+}
+
+.slide input:active {
+  cursor: grabbing;
+}
+
+.slide-line,
+.slide-line::before {
+  position: absolute;
+  top: 14px;
+  right: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.slide-line::before {
+  top: 0;
+  background: var(--ink);
+  content: "";
+  transform: scaleX(var(--at));
+  transform-origin: left;
+}
+
+.slide-thumb {
+  position: absolute;
+  top: 6px;
+  left: calc(var(--at) * (100% - var(--thumb)));
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.slide-thumb,
+.slide-line::before {
+  transition: 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-property: left, transform, scale;
+}
+
+.slide input:hover ~ .slide-thumb {
+  scale: 1.12;
+}
+
+.slide input:active ~ .slide-thumb,
+.slide input:active ~ .slide-line::before {
+  transition-duration: 0.12s;
+}
+
+.slide input:focus-visible ~ .slide-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The mouse can go on to the next row while a page is still changing. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The root does not change, but the next page waits for it too. */
+::view-transition-group(root),
+::view-transition-group(.page),
+::view-transition-old(.page),
+::view-transition-new(.page) {
+  animation-duration: 0.2s;
+}
+
+@container (max-width: 760px) {
+  .site {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
+  }
+
+  .site-main {
+    padding: 0;
+  }
+
+  .site-main h2 {
+    font-size: 30px;
+  }
+
+  .art {
+    max-width: 240px;
+    margin-top: 20px;
+  }
+
+  .role-card {
+    align-self: stretch;
+  }
+}
+
+/* The page goes under the swig. Same width as in opening.ts. */
+@media (max-width: 1000px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 680px;
+  }
+
+  .side {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .home {
+    padding: 0 16px 40px;
+  }
+
+  .apps,
+  .timeline,
+  .transactions {
+    padding: 0 20px;
+  }
+
+  .role-card {
+    padding: 4px 18px 18px;
+  }
+
+  .picker dl > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .now {
+    min-height: calc(28px + var(--lines) * 48px);
+  }
+
+  .weeks[data-every="day"] li {
+    gap: 0;
+    padding: 0 1px;
+  }
+
+  .try-line {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
