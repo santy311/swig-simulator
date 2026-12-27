@@ -1,4 +1,5 @@
 import { Connection, PublicKey } from "@solana/web3.js";
+import type { LandedTransaction } from "./landed.ts";
 import { openTabChain } from "./tabAssets.ts";
 import { type ChainState, fetchFrom, type TabChain } from "./tabChain.ts";
 
@@ -41,16 +42,28 @@ export async function readClock(): Promise<ChainClock> {
   };
 }
 
-async function cheatcode(method: string, params: readonly unknown[]): Promise<void> {
+/** For what the connection has no method for, or would take apart. */
+async function call(method: string, params: readonly unknown[]): Promise<unknown> {
   const response = await ask(RPC_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
   const body: unknown = await response.json();
-  if (typeof body === "object" && body !== null && "error" in body) {
-    throw new Error(`${method} failed: ${JSON.stringify(body.error)}`);
+  if (typeof body !== "object" || body === null || !("result" in body)) {
+    throw new Error(`${method} failed: ${JSON.stringify(body)}`);
   }
+  return body.result;
+}
+
+/** Null when it did not land. */
+export async function readTransaction(signature: string): Promise<LandedTransaction | null> {
+  const options = {
+    encoding: "base64",
+    commitment: "confirmed",
+    maxSupportedTransactionVersion: 0,
+  };
+  return (await call("getTransaction", [signature, options])) as LandedTransaction | null;
 }
 
 /**
@@ -59,7 +72,7 @@ async function cheatcode(method: string, params: readonly unknown[]): Promise<vo
  */
 export async function travel(slots: bigint): Promise<ChainClock> {
   const target = (await readClock()).slot + slots;
-  await cheatcode("surfnet_timeTravel", [{ absoluteSlot: Number(target) }]);
+  await call("surfnet_timeTravel", [{ absoluteSlot: Number(target) }]);
   const deadline = Date.now() + CLOCK_WAIT_MS;
   for (;;) {
     const clock = await readClock();
@@ -70,7 +83,7 @@ export async function travel(slots: bigint): Promise<ChainClock> {
 }
 
 export async function setLamports(address: PublicKey, lamports: bigint): Promise<void> {
-  await cheatcode("surfnet_setAccount", [address.toBase58(), { lamports: Number(lamports) }]);
+  await call("surfnet_setAccount", [address.toBase58(), { lamports: Number(lamports) }]);
 }
 
 export async function setTokenBalance(
@@ -79,7 +92,7 @@ export async function setTokenBalance(
   amount: bigint,
   tokenProgram: PublicKey,
 ): Promise<void> {
-  await cheatcode("surfnet_setTokenAccount", [
+  await call("surfnet_setTokenAccount", [
     owner.toBase58(),
     mint.toBase58(),
     { amount: Number(amount) },

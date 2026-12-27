@@ -9,7 +9,7 @@ import {
   setTokenBalance,
   travel,
 } from "../chain/connection.ts";
-import { execute, simulate, type Verdict } from "../chain/transactions.ts";
+import { execute, type SentTransaction, simulate, type Verdict } from "../chain/transactions.ts";
 import { type Action, ActionError, buildAction, openVaultInstructions } from "../swig/actions.ts";
 import { walletAddress } from "../swig/addresses.ts";
 import { type AuthorityKey, createKey, keypairFrom, toAuthorityInfo } from "../swig/keys.ts";
@@ -301,7 +301,8 @@ export async function createSwig(control: ControlId): Promise<void> {
 interface Prepared {
   readonly slot: bigint;
   readonly verdict: Verdict;
-  readonly signature: string | null;
+  /** Null when the program refused. */
+  readonly sent: SentTransaction | null;
 }
 
 async function requestFor(saved: SavedWallet, roleId: number, action: Action) {
@@ -327,7 +328,7 @@ async function requestFor(saved: SavedWallet, roleId: number, action: Action) {
 async function send(saved: SavedWallet, roleId: number, action: Action): Promise<Prepared> {
   const { slot, request } = await requestFor(saved, roleId, action);
   const { verdict, sent } = await execute(request);
-  return { slot, verdict, signature: sent?.signature ?? null };
+  return { slot, verdict, sent };
 }
 
 export type Preview =
@@ -403,11 +404,11 @@ interface Performed {
 
 export async function perform(roleId: number, action: Action, isTheft = false): Promise<Performed> {
   const before = openWallet();
-  const { slot, verdict, signature } = await send(before.saved, roleId, action);
+  const { slot, verdict, sent } = await send(before.saved, roleId, action);
   const attempted: Attempted = { ...before, slot, roleId, action };
   const outcome: Outcome =
     verdict.kind === "allowed"
-      ? { kind: "allowed", signature: signature ?? "" }
+      ? { kind: "allowed", signature: sent?.signature ?? "", packed: sent?.packed }
       : { kind: "refused", explanation: explain(attempted, verdict.refusal) };
 
   const isAllowed = verdict.kind === "allowed";

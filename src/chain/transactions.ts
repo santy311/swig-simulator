@@ -6,7 +6,8 @@ import {
   TransactionMessage,
   VersionedTransaction,
 } from "@solana/web3.js";
-import { connection } from "./connection.ts";
+import { connection, readTransaction } from "./connection.ts";
+import { pack } from "./landed.ts";
 
 export interface TransactionRequest {
   readonly instructions: readonly TransactionInstruction[];
@@ -25,7 +26,8 @@ export type Verdict =
 
 export interface SentTransaction {
   readonly signature: string;
-  readonly slot: number;
+  /** Everything about it, for the link to Solana Explorer. */
+  readonly packed: string;
 }
 
 const COMPUTE_LIMIT = 1_000_000;
@@ -90,14 +92,14 @@ export async function execute(
   const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
   while (Date.now() < deadline) {
     const status = (await connection.getSignatureStatuses([signature])).value[0];
-    if (status) {
-      return status.err === null
-        ? { verdict, sent: { signature, slot: status.slot } }
-        : {
-            verdict: { kind: "refused", refusal: toRefusal(status.err, []), logs: [] },
-            sent: null,
-          };
+    if (status?.err) {
+      return {
+        verdict: { kind: "refused", refusal: toRefusal(status.err, []), logs: [] },
+        sent: null,
+      };
     }
+    const landed = status ? await readTransaction(signature) : null;
+    if (landed !== null) return { verdict, sent: { signature, packed: await pack(landed) } };
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error("The chain did not confirm the transaction.");

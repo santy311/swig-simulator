@@ -1,5 +1,6 @@
-import { Check, CircleCheck, CircleMinus, CircleX, Copy } from "lucide-react";
+import { Check, CircleCheck, CircleMinus, CircleX, Copy, ExternalLink } from "lucide-react";
 import { useState } from "react";
+import { explorerLink } from "../app/explorer.ts";
 import { shorten } from "../app/format.ts";
 import { tell } from "../app/narration.ts";
 import type { Outcome, Receipt } from "../app/receipts.ts";
@@ -74,6 +75,17 @@ function Transaction({ saved, receipt }: TransactionProps) {
         )}
         {outcome.kind === "skipped" && <p>Nothing was sent to the chain.</p>}
         {outcome.kind === "allowed" && <Signature signature={outcome.signature} />}
+        {outcome.kind === "allowed" && outcome.packed !== undefined && (
+          <a
+            className="link small explorer"
+            href={explorerLink(outcome.signature, outcome.packed)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open in Explorer
+            <ExternalLink size={14} aria-hidden />
+          </a>
+        )}
         {logs.length > 0 && (
           <details className="logs">
             <summary>Program log</summary>

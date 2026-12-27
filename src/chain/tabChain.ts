@@ -2,9 +2,13 @@ import {
   AccountLayout,
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
+  TOKEN_2022_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 import { Keypair, PublicKey, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
+import bs58 from "bs58";
 import { SLOT_MS } from "./config.ts";
+import type { LandedTransaction, TokenBalance } from "./landed.ts";
 
 /** What `runtime/src/lib.rs` offers. It is a 64-bit module, so its pointers are bigints. */
 interface Runtime {
@@ -48,10 +52,27 @@ interface RunResult {
   readonly logs: readonly string[];
   readonly unitsConsumed: number;
   readonly signature: string;
+  readonly fee: number;
+  /** For each instruction, the ones that a program called from there. */
+  readonly innerInstructions: readonly (readonly {
+    readonly programIdIndex: number;
+    readonly accounts: readonly number[];
+    readonly data: readonly number[];
+    readonly stackHeight: number;
+  }[])[];
+}
+
+interface Balances {
+  readonly lamports: readonly number[];
+  readonly tokens: readonly TokenBalance[];
 }
 
 const ACCOUNT_HEADER = 73;
 const AMOUNT_OFFSET = 64;
+const DECIMALS_OFFSET = 44;
+/** Token-2022 says here which of its accounts have extensions, and are not mints. */
+const ACCOUNT_TYPE_OFFSET = 165;
+const TOKEN_ACCOUNT = 2;
 const UPGRADEABLE_LOADER = "BPFLoaderUpgradeab1e11111111111111111111111";
 const PROGRAM_DATA_TAG = 3;
 
@@ -66,6 +87,17 @@ export function firstSlotFor(accounts: Readonly<Record<string, StoredAccount>>):
     if (deployed > latest) latest = deployed;
   }
   return latest + 1_000_000n;
+}
+
+function isTokenAccount({ owner, data }: Account): boolean {
+  if (!owner.equals(TOKEN_PROGRAM_ID) && !owner.equals(TOKEN_2022_PROGRAM_ID)) return false;
+  return data.length === AccountLayout.span || data[ACCOUNT_TYPE_OFFSET] === TOKEN_ACCOUNT;
+}
+
+function toDecimal(amount: bigint, decimals: number): string {
+  if (decimals === 0) return amount.toString();
+  const digits = amount.toString().padStart(decimals + 1, "0");
+  return `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`.replace(/\.?0+$/, "");
 }
 
 const FAUCET_LAMPORTS = 1_000_000_000_000n;
@@ -87,7 +119,7 @@ function store({ lamports, owner, executable, data }: Account): StoredAccount {
 export class TabChain {
   private readonly runtime: Runtime;
   private readonly faucet = Keypair.generate();
-  private readonly landed = new Map<string, number>();
+  private readonly landed = new Map<string, LandedTransaction>();
   private readonly changed = new Set<string>();
   private readonly firstSlot: bigint;
   private slot: bigint;
@@ -167,12 +199,19 @@ export class TabChain {
       case "getSignatureStatuses":
         return this.withContext(
           (first as string[]).map((signature) => {
-            const slot = this.landed.get(signature);
-            return slot === undefined
+            const landed = this.landed.get(signature);
+            return landed === undefined
               ? null
-              : { slot, confirmations: null, err: null, confirmationStatus: "finalized" };
+              : {
+                  slot: landed.slot,
+                  confirmations: null,
+                  err: null,
+                  confirmationStatus: "finalized",
+                };
           }),
         );
+      case "getTransaction":
+        return this.landed.get(String(first)) ?? null;
       case "surfnet_timeTravel":
         this.moveTo(BigInt((first as { absoluteSlot: number }).absoluteSlot));
         return null;
@@ -195,10 +234,14 @@ export class TabChain {
     }
   }
 
+  /** Unix seconds. */
+  private now(): number {
+    return Math.floor(this.firstTime + (Number(this.slot - this.firstSlot) * SLOT_MS) / 1000);
+  }
+
   private moveTo(slot: bigint): void {
     this.slot = slot;
-    const seconds = (Number(slot - this.firstSlot) * SLOT_MS) / 1000;
-    this.runtime.set_clock(slot, BigInt(Math.floor(this.firstTime + seconds)));
+    this.runtime.set_clock(slot, BigInt(this.now()));
   }
 
   private withContext<Value>(value: Value) {
@@ -249,11 +292,62 @@ export class TabChain {
     this.write(address, account);
   }
 
+  private balancesOf(addresses: readonly PublicKey[]): Balances {
+    const accounts = addresses.map((address) => this.read(address));
+    const tokens = accounts.flatMap((account, accountIndex): TokenBalance[] => {
+      if (account === null || !isTokenAccount(account)) return [];
+      const { mint, owner, amount } = AccountLayout.decode(account.data);
+      const decimals = this.read(mint)?.data[DECIMALS_OFFSET] ?? 0;
+      const uiAmountString = toDecimal(amount, decimals);
+      const uiAmount = Number(uiAmountString);
+      return [
+        {
+          accountIndex,
+          mint: mint.toBase58(),
+          owner: owner.toBase58(),
+          programId: account.owner.toBase58(),
+          uiTokenAmount: { amount: amount.toString(), decimals, uiAmount, uiAmountString },
+        },
+      ];
+    });
+    return { lamports: accounts.map((account) => Number(account?.lamports ?? 0n)), tokens };
+  }
+
   private send(bytes: Buffer): string {
-    const { err, logs, signature } = this.run(bytes, true);
-    if (err !== null) throw new Error(`${JSON.stringify(err)}\n${logs.join("\n")}`);
-    this.landed.set(signature, Number(this.slot));
     const { message } = VersionedTransaction.deserialize(bytes);
+    const before = this.balancesOf(message.staticAccountKeys);
+    const { err, logs, signature, fee, unitsConsumed, innerInstructions } = this.run(bytes, true);
+    if (err !== null) throw new Error(`${JSON.stringify(err)}\n${logs.join("\n")}`);
+    const after = this.balancesOf(message.staticAccountKeys);
+    this.landed.set(signature, {
+      slot: Number(this.slot),
+      blockTime: this.now(),
+      version: 0,
+      transaction: [bytes.toString("base64"), "base64"],
+      meta: {
+        err: null,
+        fee,
+        computeUnitsConsumed: unitsConsumed,
+        logMessages: logs,
+        preBalances: before.lamports,
+        postBalances: after.lamports,
+        preTokenBalances: before.tokens,
+        postTokenBalances: after.tokens,
+        innerInstructions: innerInstructions.flatMap((calls, index) =>
+          calls.length === 0
+            ? []
+            : [
+                {
+                  index,
+                  instructions: calls.map((call) => ({
+                    ...call,
+                    data: bs58.encode(Uint8Array.from(call.data)),
+                  })),
+                },
+              ],
+        ),
+      },
+    });
     for (const [index, key] of message.staticAccountKeys.entries()) {
       if (message.isAccountWritable(index)) this.changed.add(key.toBase58());
     }

@@ -3782,6 +3782,7 @@ dependencies = [
  "solana-account",
  "solana-address 2.10.0",
  "solana-clock 3.2.1",
+ "solana-message",
  "solana-transaction",
  "solana-transaction-error",
 ]
