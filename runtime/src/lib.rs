@@ -6,10 +6,11 @@
 use std::cell::RefCell;
 
 use litesvm::LiteSVM;
-use serde_json::json;
+use serde_json::{Value, json};
 use solana_account::Account;
 use solana_address::Address;
 use solana_clock::Clock;
+use solana_message::inner_instruction::InnerInstruction;
 use solana_transaction::versioned::VersionedTransaction;
 
 const SLOTS_PER_EPOCH: u64 = 432_000;
@@ -162,8 +163,18 @@ pub extern "C" fn latest_blockhash() {
     answer(CHAIN.with_borrow(|chain| chain.latest_blockhash().to_bytes().to_vec()));
 }
 
+fn describe(call: &InnerInstruction) -> Value {
+    json!({
+        "programIdIndex": call.instruction.program_id_index,
+        "accounts": call.instruction.accounts,
+        "data": call.instruction.data,
+        "stackHeight": call.stack_height,
+    })
+}
+
 /// Runs a signed transaction, and keeps what it changed only if `keep` is set and it succeeds.
-/// Answers with JSON: its error as the RPC writes it, or null, its logs and its signature.
+/// Answers with JSON: its error as the RPC writes it, or null, its logs, its signature, and for each
+/// of its instructions the ones that a program called from there.
 ///
 /// # Safety
 /// See `input`.
@@ -187,11 +198,18 @@ pub unsafe extern "C" fn run(pointer: *const u8, length: usize, keep: bool) {
             Err(failed) => (Some(failed.err), failed.meta),
         }
     });
+    let inner: Vec<Vec<Value>> = meta
+        .inner_instructions
+        .iter()
+        .map(|calls| calls.iter().map(describe).collect())
+        .collect();
     let result = json!({
         "err": error,
         "logs": meta.logs,
         "unitsConsumed": meta.compute_units_consumed,
         "signature": meta.signature.to_string(),
+        "fee": meta.fee,
+        "innerInstructions": inner,
     });
     answer(result.to_string().into_bytes());
 }

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/explorer.ts": { "maxDuration": 5 }
+  },
+  "routes": [
+    {
+      "src": "/api/.*",
+      "missing": [
+        { "type": "header", "key": "origin", "value": { "eq": "https://explorer.solana.com" } }
+      ],
+      "mitigate": { "action": "deny" }
+    }
+  ]
+}

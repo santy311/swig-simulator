@@ -15,7 +15,12 @@ export interface Change {
 }
 
 export type Outcome =
-  | { readonly kind: "allowed"; readonly signature: string }
+  | {
+      readonly kind: "allowed";
+      readonly signature: string;
+      /** For the link to Solana Explorer. Older ones that a browser still remembers have none. */
+      readonly packed?: string;
+    }
   | { readonly kind: "refused"; readonly explanation: Explanation }
   /** Nothing was sent, because there was nothing to do it to. */
   | { readonly kind: "skipped"; readonly reason: string };

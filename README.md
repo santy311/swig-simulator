@@ -4,7 +4,7 @@ See how a swig works: create one, let an app in with a limit, and move a slider 
 can and cannot take. No code.
 
 The real Swig program decides every attempt, on a small Solana chain that runs inside the page. What it
-allows is sent there as a transaction. There is no server, and nothing touches mainnet.
+allows is sent there as a transaction. Nothing touches mainnet, and nothing is stored on a server.
 
 ## Start
 
@@ -18,7 +18,8 @@ pnpm dev
 Open http://localhost:5420. It needs a browser with 64-bit WebAssembly memory: Chrome or Firefox.
 Safari does not have that yet, and neither does any browser on an iPhone.
 
-To publish it, `pnpm build` and serve `dist` from any static host.
+To publish it, import the repository in Vercel and keep the defaults. Any static host can serve `dist`
+after `pnpm build` too, but then "Open in Explorer" does not work.
 
 ## The story
 
@@ -34,7 +35,8 @@ To publish it, `pnpm build` and serve `dist` from any static host.
    swig into each app's limit and on to its page, or bounces back when it does not fit. In week 7
    Arcade is hacked, and the thief goes for everything. Slide back to look at an earlier week.
 5. **Read the transactions** below it, with their signatures. Each one opens to show what changed, and
-   the program's log. What was refused is never sent, so it has no signature.
+   the program's log, and has a link to Solana Explorer. What was refused is never sent, so it has no
+   signature.
 
 The apps are examples, and so are their pages. Taking money is a transfer to an address made for that
 app, and nothing is really invested. Social login and "another program" are approved by a stand-in
@@ -76,6 +78,23 @@ Secp256r1 and program), each with or without sessions.
   them.
 - **Oracle limits are missing** because the mainnet program does not have them yet.
 
+## Open in Explorer
+
+Solana Explorer cannot ask a chain that lives in your browser. So the link brings the transaction along,
+and `api/explorer.ts`, a small Vercel function, unpacks it and answers Explorer's questions. It shows
+what the page recorded: it is not proof from a public network. The first time, Explorer asks whether you
+trust this site as a custom cluster.
+
+Three things keep others from abusing the function:
+
+- **Only Explorer gets through.** `vercel.json` turns away every other request before the function runs.
+- **It does little.** It takes short links and short questions, checks the signatures, and only answers
+  what Explorer needs. It never calls another server.
+- **A rate limit** of 300 requests in 10 minutes for each IP address, which is about 17 transactions. It
+  is a firewall rule in the Vercel project, because it cannot be set in `vercel.json`. In a new project,
+  add it under Firewall: path starts with `/api/`, rate limit, fixed window, 600 seconds, 300 requests,
+  by IP address, then 429.
+
 ## Work on it
 
 | Folder      | Holds                                               |
@@ -85,6 +104,7 @@ Secp256r1 and program), each with or without sessions.
 | `src/app`   | State, the story, examples, wording, explanations   |
 | `src/ui`    | React components and styles                         |
 | `runtime`   | The Rust source of that chain                       |
+| `api`       | The Vercel function behind "Open in Explorer"       |
 
 ```sh
 pnpm test        # every permission and key type, on both chains

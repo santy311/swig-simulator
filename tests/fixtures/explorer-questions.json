@@ -1,0 +1,201 @@
+[
+  {
+    "id": "0",
+    "jsonrpc": "2.0",
+    "method": "getGenesisHash",
+    "params": []
+  },
+  {
+    "id": "1",
+    "jsonrpc": "2.0",
+    "method": "getEpochSchedule",
+    "params": []
+  },
+  {
+    "id": "2",
+    "jsonrpc": "2.0",
+    "method": "getTransaction",
+    "params": [
+      "3o6RBk8KRNMcmn6i5kTLei2NS2YcVWHhnAPPiwizcB2MYR1XcQ4bTCjuhJiiHcZQFNDawXDUvFDrdfQF38gjjAeQ",
+      {
+        "commitment": "confirmed",
+        "encoding": "base64",
+        "maxSupportedTransactionVersion": 2
+      }
+    ]
+  },
+  {
+    "id": "3",
+    "jsonrpc": "2.0",
+    "method": "getSignatureStatuses",
+    "params": [
+      ["3o6RBk8KRNMcmn6i5kTLei2NS2YcVWHhnAPPiwizcB2MYR1XcQ4bTCjuhJiiHcZQFNDawXDUvFDrdfQF38gjjAeQ"],
+      {
+        "searchTransactionHistory": true
+      }
+    ]
+  },
+  {
+    "id": "4",
+    "jsonrpc": "2.0",
+    "method": "getTransaction",
+    "params": [
+      "3o6RBk8KRNMcmn6i5kTLei2NS2YcVWHhnAPPiwizcB2MYR1XcQ4bTCjuhJiiHcZQFNDawXDUvFDrdfQF38gjjAeQ",
+      {
+        "commitment": "confirmed",
+        "encoding": "jsonParsed",
+        "maxSupportedTransactionVersion": 2
+      }
+    ]
+  },
+  {
+    "id": "5",
+    "jsonrpc": "2.0",
+    "method": "getMultipleAccounts",
+    "params": [
+      [
+        "9Fv3TRkQWuNKYZJMgQZwJzPExaR6auvoZFuAE65zsWHE",
+        "yYgFp6S7dp6GQomcJqnvPpQVXLgxDztXLzWqd7rnifS",
+        "FJhrpZSi3MtDRJXXumPAgyEFayBoSQVqwxZ44rTsHSqL",
+        "FkD81JxV2Wtgpd3Pm88D62X7Ppbornt2tv8UoAJpYhNg",
+        "67hRqmNAqZkwtPCS3TZp57mjDLiSe1nppdx1tFJ7XwEi",
+        "6rm7hwczZuViKySa6bkU3CiqLuaFi5YwgQAjfekS248Y",
+        "ComputeBudget111111111111111111111111111111",
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+        "9thSzByDUjQWfMFGmBsujcRsXVdbY68r1CdJK4YpxRdR",
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "11111111111111111111111111111111",
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "swigypWHEksbC64pWKwah1WTeh9JXwx8H1rJHLdbQMB"
+      ],
+      {
+        "commitment": "confirmed",
+        "dataSlice": {
+          "length": 0,
+          "offset": 0
+        },
+        "encoding": "base64"
+      }
+    ]
+  },
+  {
+    "id": "6",
+    "jsonrpc": "2.0",
+    "method": "getAccountInfo",
+    "params": [
+      "HDkxPDzjafwqNArSGas2iXszJReC4ivPpXiqYq6mJEYJ",
+      {
+        "encoding": "base64",
+        "commitment": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "7",
+    "jsonrpc": "2.0",
+    "method": "getAccountInfo",
+    "params": [
+      "Az5tgYWruEoJpLfyaauAkuRTxbW2mpvoidiwuq4mHxXN",
+      {
+        "encoding": "base64",
+        "commitment": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "8",
+    "jsonrpc": "2.0",
+    "method": "getAccountInfo",
+    "params": [
+      "3nMpfozCetbRJtHJyh7zQeAXQ8NLXT71pK8w5KZPcXAn",
+      {
+        "encoding": "base64",
+        "commitment": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "9",
+    "jsonrpc": "2.0",
+    "method": "getAccountInfo",
+    "params": [
+      "BguSEP2dQbqTHxECKrtAr8NPV77Z3EXgS8tMreJG19ge",
+      {
+        "encoding": "base64",
+        "commitment": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "10",
+    "jsonrpc": "2.0",
+    "method": "getAccountInfo",
+    "params": [
+      "37QEeM4emed6Az8mZXZZGWMkusCHFTVRWBmWXzWSNnAv",
+      {
+        "encoding": "base64",
+        "commitment": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "11",
+    "jsonrpc": "2.0",
+    "method": "getMultipleAccounts",
+    "params": [
+      ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"],
+      {
+        "commitment": "confirmed",
+        "encoding": "jsonParsed"
+      }
+    ]
+  },
+  {
+    "id": "12",
+    "jsonrpc": "2.0",
+    "method": "getAccountInfo",
+    "params": [
+      "FgsH6dRAER4htJGQFvBDw6x6rBvx4yCsWBwwh3zhdpzL",
+      {
+        "encoding": "base64",
+        "commitment": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "13",
+    "jsonrpc": "2.0",
+    "method": "getAccountInfo",
+    "params": [
+      "8f8MCRTrjomHk5r223R7sUkEWnT3JkDvKRwMHU3APk8q",
+      {
+        "encoding": "base64",
+        "commitment": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "14",
+    "jsonrpc": "2.0",
+    "method": "getAccountInfo",
+    "params": [
+      "BcJtQLBBKDDWmtHsqi8GDjQ5jCDELjrp7DQNkckMttbN",
+      {
+        "encoding": "base64",
+        "commitment": "confirmed"
+      }
+    ]
+  },
+  {
+    "id": "15",
+    "jsonrpc": "2.0",
+    "method": "getAccountInfo",
+    "params": [
+      "41EyK3nGtVNqHGwEuva9V1YtHf5A3KwpZVhLjboU4Q5K",
+      {
+        "encoding": "base64",
+        "commitment": "confirmed"
+      }
+    ]
+  }
+]

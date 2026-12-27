@@ -483,6 +483,13 @@ select.blank {
   flex: none;
 }
 
+.explorer {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
 .receipt-body {
   padding: 2px 0 12px 24px;
   color: var(--ink-soft);
