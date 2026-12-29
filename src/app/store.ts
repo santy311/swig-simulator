@@ -10,7 +10,7 @@ import {
   travel,
 } from "../chain/connection.ts";
 import { execute, type SentTransaction, simulate, type Verdict } from "../chain/transactions.ts";
-import { type Action, ActionError, buildAction, openVaultInstructions } from "../swig/actions.ts";
+import { type Action, ActionError, buildAction } from "../swig/actions.ts";
 import { walletAddress } from "../swig/addresses.ts";
 import { type AuthorityKey, createKey, keypairFrom, toAuthorityInfo } from "../swig/keys.ts";
 import { encodePermissions, type Permission } from "../swig/permissions.ts";
@@ -24,9 +24,17 @@ import {
 import { EMPTY_FORM } from "./composer.ts";
 import type { AppId } from "./examples.ts";
 import { type Attempted, describeLeftovers, type Explanation, explain } from "./explain.ts";
+import { mayManage } from "./limits.ts";
 import { roleName } from "./names.ts";
 import { changesBetween, type Outcome, type Receipt } from "./receipts.ts";
-import { type Habit, readSaved, type SavedRole, type SavedWallet, writeSaved } from "./saved.ts";
+import {
+  type Habit,
+  hasSaved,
+  readSaved,
+  type SavedRole,
+  type SavedWallet,
+  writeSaved,
+} from "./saved.ts";
 import { describeAction } from "./sentences.ts";
 import { type ControlId, controlOf } from "./story.ts";
 import { USDC } from "./tokens.ts";
@@ -67,12 +75,16 @@ export type Stage =
   | { readonly kind: "creating"; readonly control: ControlId }
   | { readonly kind: "open"; readonly wallet: OpenWallet };
 
-interface SimulatorState {
+export interface SimulatorState {
   readonly stage: Stage;
   /** The web page that is open: a role's id, or the id of an app that has no role yet. */
   readonly page: string | null;
+  /** The popup with the role of that page: to approve it, to look at it, or to change it. */
+  readonly isRoleOpen: boolean;
   /** Where the slider is, in slots since the timeline's start. */
   readonly moment: bigint;
+  /** The three months go on by themselves. */
+  readonly isPlaying: boolean;
   readonly drafts: readonly RoleDraft[];
   /** The role that signs when a role is added or changed. */
   readonly managerId: number;
@@ -80,25 +92,30 @@ interface SimulatorState {
   readonly isSigning: boolean;
   /** What the app is waiting for. Only one change to the chain runs at a time. */
   readonly busy: string | null;
+  /** Time has moved to a turn that nobody took yet. Half a step is not worth seeing. */
+  readonly isMidTurn: boolean;
   readonly problem: string | null;
 }
 
 export const useSimulator = create<SimulatorState>()(() => ({
   stage: { kind: "connecting" },
   page: null,
+  isRoleOpen: false,
   moment: 0n,
+  isPlaying: false,
   drafts: [],
   managerId: 0,
   isSigning: false,
   busy: null,
+  isMidTurn: false,
   problem: null,
 }));
 
 const { getState, setState } = useSimulator;
 const SOL = 1_000_000_000n;
 const CONTACT_LAMPORTS = SOL;
-/** Three months of every example fit, and so does this in the browser's storage. */
-const MOST_RECEIPTS = 300;
+/** Three months of every example are about 200. Many more may not fit in the browser's storage. */
+const MOST_RECEIPTS = 600;
 
 export function openWallet(): OpenWallet {
   const { stage } = getState();
@@ -106,12 +123,29 @@ export function openWallet(): OpenWallet {
   return stage.wallet;
 }
 
+/** Who signs a change: whoever was picked, or else the first who may. */
+export function signerOf({ view }: OpenWallet, managerId: number): number {
+  const managers = view.roles.filter(mayManage);
+  const signer = managers.find((role) => role.id === managerId) ?? managers[0];
+  return signer?.id ?? managerId;
+}
+
 export function show(saved: SavedWallet, view: WalletView): void {
-  writeSaved({ wallet: saved, chain: readChain() });
   setState({ stage: { kind: "open", wallet: { saved, view } } });
 }
 
-function configOf(saved: Pick<SavedWallet, "walletId">): PublicKey {
+/** Keeps what is on screen for the next visit. */
+export function save(): void {
+  const { stage, moment } = getState();
+  if (stage.kind !== "open") return;
+  try {
+    writeSaved({ wallet: stage.wallet.saved, moment, chain: readChain() });
+  } catch {
+    // The browser is full. Everything goes on, and a reload opens what was saved before.
+  }
+}
+
+export function configOf(saved: Pick<SavedWallet, "walletId">): PublicKey {
   return findSwigPda(Uint8Array.from(Buffer.from(saved.walletId, "hex")));
 }
 
@@ -130,7 +164,11 @@ function withOriginalSizes(saved: Pick<SavedWallet, "roles">, view: WalletView):
   return { ...view, roles };
 }
 
-async function readWallet(saved: Omit<SavedWallet, "start">): Promise<WalletView | null> {
+/** What is only known once the swig exists. */
+type Unread = Omit<SavedWallet, "start" | "beforePlay">;
+
+/** Null when the wallet is closed. */
+export async function readWallet(saved: Unread): Promise<WalletView | null> {
   const view = await loadWallet({
     config: configOf(saved),
     sponsor: keypairFrom(saved.sponsorSecret).publicKey,
@@ -141,21 +179,47 @@ async function readWallet(saved: Omit<SavedWallet, "start">): Promise<WalletView
   return view === null ? null : withOriginalSizes(saved, view);
 }
 
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Runs one change at a time and turns a failure into a message instead of a dead screen. */
+/** What `busy` says while time moves. Nothing on screen has to wait for that. */
+export const MOVING_TIME = "Simulating";
+let running: Promise<void> = Promise.resolve();
+let lastQuestion: Promise<void> = Promise.resolve();
+
+/** Runs one change at a time. Time stops where it is for anything else that somebody wants. */
 export async function whileBusy(label: string, work: () => Promise<void>): Promise<void> {
+  if (getState().busy === MOVING_TIME) {
+    showNow();
+    await running;
+  }
   if (getState().busy !== null) return;
+  running = run(label, work);
+  await running;
+}
+
+/** Turns a failure into a message instead of a dead screen. */
+async function run(label: string, work: () => Promise<void>): Promise<void> {
   setState({ busy: label, problem: null });
   try {
+    await lastQuestion;
     await work();
   } catch (error) {
     setState({ problem: messageOf(error) });
   } finally {
+    save();
     setState({ busy: null });
   }
+}
+
+/** For questions that leave no trace on the chain: one at a time, and never during a change. */
+export function whileIdle(question: () => Promise<void>): Promise<void> {
+  const turn = lastQuestion.then(async () => {
+    if (getState().busy === null) await question();
+  });
+  lastQuestion = turn.catch(() => undefined);
+  return turn;
 }
 
 export function dismissProblem(): void {
@@ -181,13 +245,15 @@ export async function connect(): Promise<void> {
       const view = await readWallet(wallet);
       if (view !== null) {
         show(wallet, view);
-        setState({ page: firstPage(wallet), isSigning: false });
-        showNow();
+        setState({ page: firstPage(wallet), isRoleOpen: false, isSigning: false });
+        setState({ moment: saved.moment });
         return;
       }
     }
+    const isOutdated = saved === null && hasSaved();
+    const note = isOutdated ? "This is a new version, so your swig starts over." : null;
     writeSaved(null);
-    setState({ stage: { kind: "choosing", note: null } });
+    setState({ stage: { kind: "choosing", note } });
   } catch {
     setState({ stage: { kind: "failed" } });
   }
@@ -195,16 +261,20 @@ export async function connect(): Promise<void> {
 
 const FRESH = {
   page: null,
+  isRoleOpen: false,
   moment: 0n,
+  isPlaying: false,
   drafts: [],
   managerId: 0,
   isSigning: false,
   problem: null,
 } as const;
 
-export function startOver(): void {
-  writeSaved(null);
-  setState({ ...FRESH, stage: { kind: "choosing", note: null } });
+export function startOver(): Promise<void> {
+  return whileBusy("Starting over", async () => {
+    writeSaved(null);
+    setState({ ...FRESH, stage: { kind: "choosing", note: null } });
+  });
 }
 
 /** Moves the slider to the chain's present, after something was done by hand. */
@@ -235,7 +305,7 @@ async function createWallet(control: ControlId): Promise<OpenWallet> {
 
   const key = createKey(controlOf(control).keyKind);
   const permissions: readonly Permission[] = [{ kind: "all" }];
-  const { verdict } = await execute({
+  const { verdict, sent } = await execute({
     sponsor,
     signers: [],
     instructions: [
@@ -248,7 +318,7 @@ async function createWallet(control: ControlId): Promise<OpenWallet> {
     ],
   });
   if (verdict.kind === "refused") {
-    throw new Error("The chain refused to create the wallet.");
+    throw new Error("The chain refused to create the swig.");
   }
   const wallet = walletAddress(findSwigPda(id));
   await setLamports(wallet, 100n * SOL);
@@ -267,7 +337,7 @@ async function createWallet(control: ControlId): Promise<OpenWallet> {
     form: { ...EMPTY_FORM, asset: USDC.mint, amount: "100", recipient: "Bob" },
     every: null,
   };
-  const unread: Omit<SavedWallet, "start"> = {
+  const unread: Unread = {
     walletId: Buffer.from(id).toString("hex"),
     sponsorSecret: Buffer.from(sponsor.secretKey).toString("hex"),
     control,
@@ -279,8 +349,23 @@ async function createWallet(control: ControlId): Promise<OpenWallet> {
     receipts: [],
   };
   const view = await readWallet(unread);
-  if (view === null) throw new Error("The new wallet could not be read back.");
-  return { saved: { ...unread, start: { slot: view.slot, view } }, view };
+  if (view === null) throw new Error("The new swig could not be read back.");
+  const created: Receipt = {
+    id: 1,
+    roleId: owner.id,
+    roleName: owner.name,
+    action: null,
+    sentence: "create the swig",
+    isTheft: false,
+    // Before the start, so it belongs to no week.
+    slot: view.slot - 1n,
+    outcome: { kind: "allowed", signature: sent?.signature ?? "", packed: sent?.packed },
+    changes: [],
+    logs: verdict.logs,
+    view,
+  };
+  const start = { slot: view.slot, view };
+  return { saved: { ...unread, receipts: [created], start, beforePlay: null }, view };
 }
 
 /** A fresh swig: the chosen key becomes its first role, and nobody else can use it yet. */
@@ -291,6 +376,7 @@ export async function createSwig(control: ControlId): Promise<void> {
     const { saved, view } = await createWallet(control);
     setState(FRESH);
     show(saved, view);
+    save();
   } catch (error) {
     setState({ stage: { kind: "choosing", note: null }, problem: messageOf(error) });
   }
@@ -309,7 +395,7 @@ async function requestFor(saved: SavedWallet, roleId: number, action: Action) {
   const role = saved.roles.find((entry) => entry.id === roleId);
   if (role === undefined) throw new ActionError("This role no longer exists.");
   const [swig, clock] = await Promise.all([loadSwig(configOf(saved)), readClock()]);
-  if (swig === null) throw new ActionError("This wallet is closed.");
+  if (swig === null) throw new ActionError("Your swig is closed.");
   const sponsor = keypairFrom(saved.sponsorSecret);
   const built = await buildAction(
     {
@@ -325,7 +411,7 @@ async function requestFor(saved: SavedWallet, roleId: number, action: Action) {
   return { slot: clock.slot, request: { ...built, sponsor } };
 }
 
-async function send(saved: SavedWallet, roleId: number, action: Action): Promise<Prepared> {
+export async function send(saved: SavedWallet, roleId: number, action: Action): Promise<Prepared> {
   const { slot, request } = await requestFor(saved, roleId, action);
   const { verdict, sent } = await execute(request);
   return { slot, verdict, sent };
@@ -356,7 +442,7 @@ export async function preview(
 }
 
 /** What the browser has to remember after an action went through. */
-function remember(saved: SavedWallet, roleId: number, action: Action): SavedWallet {
+export function remember(saved: SavedWallet, roleId: number, action: Action): SavedWallet {
   const patchRole = (id: number, patch: Partial<SavedRole>): SavedWallet => ({
     ...saved,
     roles: saved.roles.map((role) => (role.id === id ? { ...role, ...patch } : role)),
@@ -391,6 +477,7 @@ function forget({ roles }: SavedWallet, roleId: number): void {
   const app = roles.find((role) => role.id === roleId)?.app ?? null;
   setState((state) => ({
     page: state.page === String(roleId) ? app : state.page,
+    isRoleOpen: state.isRoleOpen && state.page !== String(roleId),
     managerId: state.managerId === roleId ? 0 : state.managerId,
     drafts: state.drafts.filter((draft) => draft.roleId !== roleId),
   }));
@@ -412,19 +499,21 @@ export async function perform(roleId: number, action: Action, isTheft = false): 
       : { kind: "refused", explanation: explain(attempted, verdict.refusal) };
 
   const isAllowed = verdict.kind === "allowed";
-  const saved = isAllowed ? remember(before.saved, roleId, action) : before.saved;
-  const view = await readWallet(saved);
+  const after = (saved: SavedWallet) => (isAllowed ? remember(saved, roleId, action) : saved);
+  const view = await readWallet(after(before.saved));
   if (view === null) {
     writeSaved(null);
     setState({
       ...FRESH,
       stage: {
         kind: "choosing",
-        note: "The wallet is closed for good: its address can never be used again. Create a new one.",
+        note: "Your swig is closed for good: its address can never be used again. Create a new one.",
       },
     });
     return { outcome, isClosed: true };
   }
+  // Somebody may have typed meanwhile.
+  const saved = after(openWallet().saved);
   remembered(saved, view, {
     roleId,
     roleName: roleName(before.saved, roleId),
@@ -462,68 +551,9 @@ export function skipTurn(roleId: number, reason: string): void {
 
 export async function moveClock(slots: bigint): Promise<void> {
   if (slots > 0n) await travel(slots);
-  const { saved } = openWallet();
-  const view = await readWallet(saved);
-  if (view !== null) show(saved, view);
-}
-
-// Money and places
-
-export async function setSubAccountMoney(address: string, amount: bigint): Promise<void> {
-  await setLamports(new PublicKey(address), amount);
-  await moveClock(0n);
-}
-
-export function addMoney(asset: string | null, amount: bigint): Promise<void> {
-  return whileBusy("Adding money", async () => {
-    const { saved, view } = openWallet();
-    const address = new PublicKey(view.address);
-    if (asset === null) {
-      await setLamports(address, view.lamports + amount);
-    } else {
-      const holding = view.tokens.find((entry) => entry.token.mint === asset);
-      if (holding === undefined) return;
-      await setTokenBalance(
-        address,
-        new PublicKey(asset),
-        (holding.amount ?? 0n) + amount,
-        tokenProgramId(holding.token),
-      );
-    }
-    const next = await readWallet(saved);
-    if (next !== null) show(saved, next);
-  });
-}
-
-export function addToken(token: Token): Promise<void> {
-  return whileBusy("Adding the token", async () => {
-    const { saved } = openWallet();
-    const next = { ...saved, tokens: [...saved.tokens, token] };
-    const owners = [
-      walletAddress(configOf(saved)),
-      ...saved.contacts.map((contact) => new PublicKey(contact.address)),
-    ];
-    for (const address of owners) {
-      await setTokenBalance(address, new PublicKey(token.mint), 0n, tokenProgramId(token));
-    }
-    const view = await readWallet(next);
-    if (view !== null) show(next, view);
-  });
-}
-
-export async function createVault(): Promise<void> {
-  const { saved } = openWallet();
-  const sponsor = keypairFrom(saved.sponsorSecret);
-  const instructions = await openVaultInstructions(sponsor.publicKey, configOf(saved));
-  const { verdict } = await execute({ sponsor, signers: [], instructions });
-  if (verdict.kind === "refused") throw new Error("Could not open the vault.");
-  const next = { ...saved, hasVault: true };
-  const view = await readWallet(next);
-  if (view !== null) show(next, view);
-}
-
-export function openVault(): Promise<void> {
-  return whileBusy("Opening the vault", createVault);
+  const view = await readWallet(openWallet().saved);
+  // Somebody may have typed meanwhile.
+  if (view !== null) show(openWallet().saved, view);
 }
 
 // While editing: a swapped store would start empty behind a page that is already connected.

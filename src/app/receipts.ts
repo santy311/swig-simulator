@@ -45,9 +45,12 @@ export interface Receipt {
 
 function meterLines(saved: SavedWallet, view: WalletView): Map<string, string> {
   const lines = new Map<string, string>();
-  lines.set("Wallet, SOL", formatAsset(view.lamports, null));
+  lines.set("Your swig, SOL", formatAsset(view.lamports, null));
   for (const { token, amount } of view.tokens) {
-    lines.set(`Wallet, ${token.symbol}`, amount === null ? "closed" : formatAsset(amount, token));
+    lines.set(
+      `Your swig, ${token.symbol}`,
+      amount === null ? "closed" : formatAsset(amount, token),
+    );
   }
   for (const role of view.roles) {
     for (const granted of role.permissions) {

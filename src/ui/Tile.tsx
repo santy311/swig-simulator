@@ -55,15 +55,22 @@ interface ControlTileProps {
   readonly onSigned?: () => void;
 }
 
-/** The owner's key. It has one name on every screen, so it glides from one to the next. */
+/** The owner's key. */
 export function ControlTile({ id, isBig = false, onSigned }: ControlTileProps) {
   const Icon = CONTROL_ICONS[id];
   return (
-    <ViewTransition name={`control-${id}`} default="none" share="auto">
-      <span className="tile" data-big={isBig}>
-        <Icon aria-hidden />
-        {onSigned !== undefined && <Ring onDrawn={onSigned} />}
-      </span>
+    <span className="tile" data-big={isBig}>
+      <Icon aria-hidden />
+      {onSigned !== undefined && <Ring onDrawn={onSigned} />}
+    </span>
+  );
+}
+
+/** Glides from one screen to the next. There can only be one of them on each. */
+export function GlidingControlTile(props: ControlTileProps) {
+  return (
+    <ViewTransition name={`control-${props.id}`} default="none" share="auto">
+      <ControlTile {...props} />
     </ViewTransition>
   );
 }

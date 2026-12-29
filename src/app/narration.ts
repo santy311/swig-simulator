@@ -1,162 +1,286 @@
-import { SLOTS_PER_MONTH } from "../chain/duration.ts";
+import { describeSlots, describeWindow, SLOTS_PER_UNIT } from "../chain/duration.ts";
+import type { Action } from "../swig/actions.ts";
+import { compose } from "./composer.ts";
 import type { Explanation } from "./explain.ts";
 import { formatAsset } from "./format.ts";
-import { formatIn, type Spend, spendOf } from "./limits.ts";
-import { roleName } from "./names.ts";
+import { type Allowance, describeLimit, formatIn, givenBy, spendOf } from "./limits.ts";
+import { OWNER } from "./names.ts";
 import type { Receipt } from "./receipts.ts";
 import type { SavedRole, SavedWallet } from "./saved.ts";
-import { isTake, thirdPerson } from "./sentences.ts";
-import type { OpenWallet } from "./store.ts";
+import { capitalize, describeAction, describeRight, isTake } from "./sentences.ts";
 import {
+  controlOf,
+  dayOf,
   END,
-  isRefill,
+  hasWeeks,
+  isMonday,
+  isNews,
+  LAST_WEEK,
   mainLimitOf,
-  viewAt,
-  WEEKS_PER_MONTH,
+  refilledWindow,
+  type Shown,
+  stopsPerWeek,
+  turnsAfter,
+  weekFrom,
   weekOf,
   weekOfReceipt,
-  weeksOf,
 } from "./story.ts";
+import { DAY_NAMES, type Usage, usageOf } from "./usage.ts";
 
-const OWNER = 0;
+const { days: DAY } = SLOTS_PER_UNIT;
 
-export interface Line {
-  /** Stays the same while the line is on screen. */
-  readonly id: string;
-  readonly roleId: number;
-  readonly text: string;
-  /** Read after "Refused". Null when nothing was refused. */
-  readonly refusal: string | null;
+// When
+
+/** "Week 1, Thursday", or only the week when nobody comes every day. */
+export function describeTime(saved: SavedWallet, moment: bigint): string {
+  const week = weekOf(moment);
+  if (week === 0) return "Before week 1";
+  const day = stopsPerWeek(saved) === 1 ? null : dayOf(moment);
+  return day === null ? `Week ${week}` : `Week ${week}, ${DAY_NAMES[day]}`;
 }
 
-export interface Narration {
-  readonly title: string;
-  readonly lines: readonly Line[];
+/** "tomorrow", or "in 4 days". */
+function describeWait(slots: bigint): string {
+  const days = Math.round(Number(slots) / Number(DAY));
+  if (days >= 2) return `in ${days} days`;
+  return days === 1 ? "tomorrow" : `in ${describeSlots(slots)}`;
 }
+
+/** When something comes, in the words of the weeks on screen: "on Monday", or "in week 9". */
+function describeComing(saved: SavedWallet, now: bigint, then: bigint, week: number): string {
+  if (!hasWeeks(saved)) return describeWait(then - now);
+  if (week > LAST_WEEK) return `after week ${LAST_WEEK}`;
+  const thisWeek = weekOf(now);
+  const isSoon = thisWeek === 0 || week <= thisWeek || then - now < DAY / 2n;
+  if (isSoon) return describeWait(then - now);
+  if (week > thisWeek + 1) return `in week ${week}`;
+  if (stopsPerWeek(saved) === 1) return "next week";
+  // A limit of three days can also be full again in the middle of that week.
+  return isMonday(then, week) ? "on Monday" : describeWait(then - now);
+}
+
+/** When a limit can be used again, seen from a slot: "Back to 30 USDC on Monday". */
+export function describeRefill(saved: SavedWallet, allowance: Allowance, slot: bigint): string {
+  const { limit, window, refill } = allowance;
+  if (window === null) return "This is all it ever gets.";
+  const now = slot - saved.start.slot;
+  const size = formatIn(allowance, limit);
+  // After the three months it is only a rule.
+  if (refill === null || now >= END) return `Back to ${size} every ${describeWindow(window)}`;
+  if (window === DAY) return `Back to ${size} tomorrow`;
+  const then = refill - saved.start.slot;
+  return `Back to ${size} ${describeComing(saved, now, then, weekFrom(then))}`;
+}
+
+/** " this week", after "10 of 30 USDC left". Empty for a budget that never refills. */
+export function describePeriod(window: bigint | null): string {
+  if (window === null) return "";
+  if (window === DAY) return " today";
+  const length = describeWindow(window);
+  return /^\d/.test(length) ? ` in these ${length}` : ` this ${length}`;
+}
+
+/** What somebody may do, in one line. */
+export function describeRights(shown: Shown, role: SavedRole): string {
+  const { saved, slot } = shown;
+  const { allowance } = mainLimitOf(shown, role, slot);
+  if (allowance !== null) return describeLimit(allowance);
+  const [first] = role.permissions;
+  if (first === undefined) return "Nothing yet";
+  if (first.kind !== "all") return describeRight(saved, first);
+  return role.id === OWNER
+    ? `Everything, with your ${controlOf(saved.control).noun}`
+    : "Everything";
+}
+
+// What happened
 
 function firstSentence(text: string): string {
   return text.split(/(?<=\.) /)[0] ?? text;
 }
 
-/** Reads after "Refused": ", only 10 USDC left." */
-export function shortRefusal({ brief, reason }: Explanation): string {
-  return brief === null ? `. ${firstSentence(reason)}` : `, ${brief}`;
+/** Why something was refused, in a few words. */
+function shortReason({ brief, reason }: Explanation): string {
+  return brief ?? firstSentence(reason);
 }
 
-/** "Arcade wants 20 USDC." and why it gets nothing: ", only 10 USDC left." */
-export function tell(roles: readonly SavedRole[], receipt: Receipt): Line {
-  const { roleId, roleName: name, sentence, outcome, action, isTheft } = receipt;
-  const line = { id: String(receipt.id), roleId, refusal: null };
-  const role = roles.find((entry) => entry.id === roleId);
-  const isOwner = roleId === OWNER;
-  const who = isOwner ? "You" : name;
-  if (outcome.kind === "skipped") {
-    return { ...line, text: `${who} ${isOwner ? "do" : "does"} nothing. ${outcome.reason}` };
-  }
-  const spend = action === null ? null : spendOf(action);
-  const amount = spend === null ? "" : formatAsset(spend.amount, spend.token);
-  if (outcome.kind === "allowed") {
-    if (isTheft) return { ...line, text: `${who} is hacked! The thief takes all ${amount}.` };
-    return { ...line, text: `${who} ${isOwner ? sentence : thirdPerson(sentence)}.` };
-  }
-  const refusal = shortRefusal(outcome.explanation);
-  if (isTheft) {
-    return { ...line, text: `${who} is hacked! The thief goes for all ${amount}.`, refusal };
-  }
-  if (action !== null && isTake(role, action)) {
-    return { ...line, text: `${who} wants ${amount}.`, refusal };
-  }
-  return { ...line, text: `${who} ${isOwner ? "want" : "wants"} to ${sentence}.`, refusal };
+/** "5 USDC" for money that a role takes, or else what it wanted: "Stake 2 SOL". */
+export function describeTry(saved: SavedWallet, { action, roleId, sentence }: Receipt): string {
+  const role = saved.roles.find((entry) => entry.id === roleId);
+  const spend = action !== null && isTake(role, action) ? spendOf(action) : null;
+  return spend === null ? capitalize(sentence) : formatAsset(spend.amount, spend.token);
 }
 
-/** "Shop collects 5 USDC, 6 times." instead of the same line six times. */
-function merge(lines: readonly Line[]): Line[] {
-  const counts = new Map<string, { line: Line; count: number }>();
-  for (const line of lines) {
-    const key = `${line.roleId} ${line.text} ${line.refusal}`;
-    const same = counts.get(key);
-    counts.set(key, { line: same?.line ?? line, count: (same?.count ?? 0) + 1 });
-  }
-  return [...counts.values()].map(({ line, count }) =>
-    count === 1 ? line : { ...line, text: `${line.text.slice(0, -1)}, ${times(count)}.` },
-  );
-}
-
-export interface Total {
-  /** What it got. Null when it did anything else than taking one kind of money. */
-  readonly taken: Spend | null;
-  readonly allowed: number;
-  readonly refused: number;
-}
-
-/** What a role has achieved since the slider's start. */
-export function totalOf(saved: SavedWallet, role: SavedRole, shown: readonly Receipt[]): Total {
-  const own = shown.filter(
-    (use) =>
-      use.roleId === role.id &&
-      use.outcome.kind !== "skipped" &&
-      weekOfReceipt(saved, use) !== null,
-  );
-  const allowed = own.filter((use) => use.outcome.kind === "allowed");
-  const spends = allowed.flatMap(({ action }) => {
-    const spend = action !== null && isTake(role, action) ? spendOf(action) : null;
-    return spend === null ? [] : [spend];
-  });
-  const token = spends[0]?.token ?? null;
-  const isOneAsset = spends.every((spend) => spend.token?.mint === token?.mint);
-  const isMoney = spends.length > 0 && spends.length === allowed.length && isOneAsset;
-  const amount = spends.reduce((sum, spend) => sum + spend.amount, 0n);
-  return {
-    taken: isMoney ? { amount, token } : null,
-    allowed: allowed.length,
-    refused: own.length - allowed.length,
-  };
-}
-
-/** "Arcade got 120 USDC, and was refused 6 times." */
-function describeTotal(name: string, { taken, allowed, refused }: Total): string {
-  const got =
-    taken === null
-      ? `${name} succeeded ${times(allowed)}`
-      : `${name} got ${formatAsset(taken.amount, taken.token)}`;
-  if (refused === 0) return `${got}, and was never refused.`;
-  return `${got}, and was refused ${times(refused)}.`;
+/** Reads after "wants": "5 USDC", or "to stake 2 SOL". */
+function describeWish(role: SavedRole, action: Action | null, sentence: string): string {
+  // Its page already says which vault.
+  if (action?.kind === "drawFromVault") return `to draw ${formatAsset(action.amount, null)}`;
+  const spend = action !== null && isTake(role, action) ? spendOf(action) : null;
+  return spend === null ? `to ${sentence}` : formatAsset(spend.amount, spend.token);
 }
 
 export function times(count: number): string {
-  if (count === 0) return "zero times";
   return count === 1 ? "once" : `${count} times`;
 }
 
-/** What the screen says about a moment. `shown` holds only what the screen has already shown. */
-export function narrate(wallet: OpenWallet, shown: readonly Receipt[], slot: bigint): Narration {
-  const { saved } = wallet;
-  const moment = slot - saved.start.slot;
-  const week = weekOf(moment);
-  const regulars = saved.roles.filter((role) => weeksOf(role).length > 0);
-  const since = shown.filter((receipt) => weekOfReceipt(saved, receipt) !== null);
-  if (moment >= END) {
-    const lines = regulars.map((role) => ({
-      id: `total ${role.id}`,
-      roleId: role.id,
-      text: describeTotal(role.id === OWNER ? "Owner" : role.name, totalOf(saved, role, shown)),
-      refusal: null,
-    }));
-    return { title: "Three months later", lines };
+// What the open role's card says
+
+export interface Headline {
+  /** Null when there are no weeks on screen, or when the title already says when. */
+  readonly time: string | null;
+  readonly title: string;
+  readonly text: string;
+  /** Why not, what happened before, or how to go on. Null when there is nothing to add. */
+  readonly note: string | null;
+  /** Set while this is about something the role just tried. */
+  readonly receipt: Receipt | null;
+}
+
+function describeNewPeriod(window: bigint): string {
+  const length = describeWindow(window);
+  return /^\d/.test(length) ? `The next ${length}.` : `A new ${length}.`;
+}
+
+/** What a role does with the money of its limit, now and then. */
+function verbsOf({ form }: SavedRole): readonly [string, string] {
+  if (form.kind === "stake") return ["stake", "staked"];
+  return form.kind === "drawFromVault" ? ["draw", "drew"] : ["take", "got"];
+}
+
+/** "Shop never got more than 30 USDC a week." */
+function describeEnd(role: SavedRole, allowance: Allowance | null, usage: Usage): string {
+  const { name } = role;
+  const { allowed, refused } = usage;
+  if (allowed === 0) return `${name} never got anything.`;
+  if (allowance === null) {
+    const never = refused === 0 ? "never refused" : `refused ${times(refused)}`;
+    return `${name} was allowed ${times(allowed)} and ${never}.`;
   }
-  if (isRefill(moment)) {
-    const then = { saved, view: viewAt(wallet, slot) };
-    const lines = saved.roles.flatMap((role) => {
-      const { allowance } = mainLimitOf(then, role, slot);
-      if (allowance?.window !== SLOTS_PER_MONTH || allowance.left < allowance.limit) return [];
-      const text = `${roleName(saved, role.id)} has ${formatIn(allowance, allowance.limit)} again.`;
-      return [{ id: `refill ${role.id}`, roleId: role.id, text, refusal: null }];
-    });
-    return { title: `Month ${week / WEEKS_PER_MONTH + 1} begins`, lines };
+  return `${name} never ${verbsOf(role)[1]} more than ${describeLimit(allowance)}.`;
+}
+
+function describeRequest(role: SavedRole, receipt: Receipt): string {
+  const { action, sentence, isTheft, outcome } = receipt;
+  const isOwner = role.id === OWNER;
+  if (outcome.kind === "skipped") {
+    return isOwner ? "You do nothing." : `${role.name} does nothing.`;
   }
-  const lines = since
-    .filter((receipt) => weekOfReceipt(saved, receipt) === week)
-    .map((receipt) => tell(saved.roles, receipt))
-    .toReversed();
-  return { title: week === 0 ? "Ready" : `Week ${week}`, lines: merge(lines) };
+  const what = describeWish(role, action, sentence);
+  if (isTheft) return `${role.name} is hacked. The thief wants ${what}.`;
+  return isOwner ? `You want ${what}.` : `${role.name} wants ${what}.`;
+}
+
+/** What a role will want the next time: "5 USDC". Null while something is missing for it. */
+function describeNextWish(shown: Shown, role: SavedRole): string | null {
+  const { id, form } = role;
+  const composed = compose(shown.saved, shown.view, id, form);
+  if (composed.kind !== "ready") return null;
+  const { action } = composed;
+  return describeWish(role, action, describeAction(shown, id, action));
+}
+
+const DOES_NOTHING = "It does nothing by itself.";
+
+/** What to say about a role that is in, before it did anything. */
+function introduce(shown: Shown, role: SavedRole): Headline {
+  const nothing = { time: null, note: null, receipt: null };
+  if (role.id === OWNER) {
+    const text = "Everyone else only gets what you allow.";
+    return { ...nothing, title: "You are in charge.", text };
+  }
+  const title = `${role.name} is in your swig.`;
+  if (role.every === null) return { ...nothing, title, text: DOES_NOTHING };
+  const wish = describeNextWish(shown, role);
+  const text =
+    wish === null ? "It has not done anything yet." : `It wants ${wish} every ${role.every}.`;
+  const isStart = weekOf(shown.slot - shown.saved.start.slot) === 0;
+  const note = isStart ? "Press Play below to see the next 3 months." : null;
+  return { ...nothing, title, text, note };
+}
+
+/** "It wants 5 USDC again on Monday." */
+function describeReturn(shown: Shown, role: SavedRole): string {
+  if (role.every === null) return DOES_NOTHING;
+  const { saved, slot } = shown;
+  const wish = describeNextWish(shown, role);
+  const again = wish === null ? "It comes again" : `It wants ${wish} again`;
+  const next = turnsAfter(saved, slot).find((turn) => turn.role.id === role.id);
+  if (next === undefined) return `${again} after week ${LAST_WEEK}.`;
+  if (next.slot - slot < DAY / 2n) return `${again} today.`;
+  const { slot: start } = saved.start;
+  return `${again} ${describeComing(saved, slot - start, next.slot - start, next.week)}.`;
+}
+
+/** "Arcade has 10 USDC left.", "Shop got all 30 USDC.", or "Grow got 100 USDC in week 5." */
+function describeRest(
+  { saved, slot }: Shown,
+  role: SavedRole,
+  limit: Allowance | null,
+  { action, outcome, slot: then }: Receipt,
+): string {
+  if (limit === null) return `Nothing new from ${role.name}.`;
+  if (limit.left > 0n) return `${role.name} has ${formatIn(limit, limit.left)} left.`;
+  const got = `${role.name} ${verbsOf(role)[1]}`;
+  const size = formatIn(limit, limit.limit);
+  const isOnePayment =
+    outcome.kind === "allowed" && action !== null && givenBy(action)?.amount === limit.limit;
+  const week = weekOf(then - saved.start.slot);
+  if (!isOnePayment || week === 0 || !hasWeeks(saved)) return `${got} all ${size}.`;
+  // That week is not always the one on screen.
+  const isNow = week === weekOf(slot - saved.start.slot);
+  return `${got} ${size} ${isNow ? "this week" : `in week ${week}`}.`;
+}
+
+/** Where a role stands between two of its turns. */
+function describeWaiting(
+  shown: Shown,
+  role: SavedRole,
+  limit: Allowance | null,
+  receipt: Receipt,
+): Pick<Headline, "title" | "text" | "note"> {
+  const { action, sentence, isTheft, outcome } = receipt;
+  if (isTheft) {
+    const loot = outcome.kind === "allowed" ? describeWish(role, action, sentence) : "nothing";
+    return { title: `${role.name} was hacked.`, text: `The thief got ${loot}.`, note: null };
+  }
+  const title = describeRest(shown, role, limit, receipt);
+  const note = outcome.kind === "refused" ? "Last time, your swig said no." : null;
+  return { title, text: describeReturn(shown, role), note };
+}
+
+/** What to say about a role. */
+export function headlineOf(shown: Shown, role: SavedRole): Headline {
+  const { saved, slot, receipts } = shown;
+  const now = slot - saved.start.slot;
+  const { allowance, each } = mainLimitOf(shown, role, slot);
+  const limit = each === null ? null : allowance;
+  const receipt = receipts.find(
+    (entry) => entry.roleId === role.id && weekOfReceipt(saved, entry) !== null,
+  );
+  const isNow = receipt !== undefined && isNews(receipt, slot);
+  if (receipt === undefined || (role.id === OWNER && !isNow)) return introduce(shown, role);
+  if (now >= END && role.every !== null) {
+    const text = describeEnd(role, limit, usageOf(shown, role.id).total);
+    return { time: null, title: "Three months later.", text, note: null, receipt: null };
+  }
+  const timeOf = (moment: bigint) => (hasWeeks(saved) ? describeTime(saved, moment) : null);
+  const window = refilledWindow(saved, role, receipt, slot);
+  if (limit !== null && window !== null) {
+    // A week begins a little before its Monday, and the time should not change in between.
+    const time = window <= DAY || !hasWeeks(saved) ? timeOf(now) : `Week ${weekOf(now)}`;
+    const text = `${role.name} may ${verbsOf(role)[0]} ${formatIn(limit, limit.limit)} again.`;
+    return { time, title: describeNewPeriod(window), text, note: null, receipt: null };
+  }
+  if (!isNow) {
+    return { ...describeWaiting(shown, role, limit, receipt), time: timeOf(now), receipt: null };
+  }
+  const { outcome } = receipt;
+  const answer = `Your swig says ${outcome.kind === "allowed" ? "yes" : "no"}.`;
+  return {
+    time: timeOf(receipt.slot - saved.start.slot),
+    title: describeRequest(role, receipt),
+    text: outcome.kind === "skipped" ? outcome.reason : answer,
+    note: outcome.kind === "refused" ? shortReason(outcome.explanation) : null,
+    receipt,
+  };
 }

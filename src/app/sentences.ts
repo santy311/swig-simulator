@@ -1,14 +1,26 @@
 import { describePace, describeSlots, describeWindow } from "../chain/duration.ts";
 import type { Action } from "../swig/actions.ts";
 import type { Permission } from "../swig/permissions.ts";
-import type { Token } from "../swig/wallet.ts";
+import type { SubAccountRef, Token, WalletView } from "../swig/wallet.ts";
 import { infoOf } from "./catalog.ts";
 import { appOf } from "./examples.ts";
 import type { Attempted } from "./explain.ts";
 import { formatAsset, shorten } from "./format.ts";
 import { type SpendLimit, spendOf, toSpendLimit } from "./limits.ts";
-import { addressName, roleName, subAccountName, tokenAccountOwner, tokenOf } from "./names.ts";
+import {
+  addressName,
+  roleName,
+  subAccountName,
+  tokenAccountOwner,
+  tokenOf,
+  whom,
+} from "./names.ts";
 import type { SavedRole, SavedWallet } from "./saved.ts";
+
+/** Its number only matters when there is more than one. */
+function subAccountIn(view: WalletView, sub: SubAccountRef): string {
+  return view.subAccounts.length > 1 ? subAccountName(sub) : "the sub-account";
+}
 
 /** Money a role sends to its own address: it takes it. */
 export function isTake(role: SavedRole | undefined, action: Action): boolean {
@@ -48,34 +60,38 @@ export function describeAction(
     case "addRole":
       return "add a role";
     case "updateRole":
-      return `change what ${roleName(saved, action.roleId)} may do`;
+      return `change what ${whom(saved, action.roleId)} may do`;
     case "removeRole":
-      return `remove ${roleName(saved, action.roleId)}`;
+      return `remove ${whom(saved, action.roleId)}`;
     case "replaceKey":
-      return `give ${roleName(saved, action.roleId)} a new key`;
+      return `give ${whom(saved, action.roleId)} a new key`;
     case "createSubAccount":
       return `open a sub-account (version ${action.version})`;
     case "sendFromSubAccount":
       if (action.to === role?.address) {
-        return `take ${formatAsset(action.amount, null)} from ${subAccountName(action.from)}`;
+        return `take ${formatAsset(action.amount, null)} from ${subAccountIn(view, action.from)}`;
       }
-      return `send ${formatAsset(action.amount, null)} from ${subAccountName(action.from)} to ${who(action.to)}`;
+      return `send ${formatAsset(action.amount, null)} from ${subAccountIn(view, action.from)} to ${who(action.to)}`;
     case "withdrawFromSubAccount":
-      return `move ${formatAsset(action.amount, null)} from ${subAccountName(action.from)} back to the wallet`;
+      return `move ${formatAsset(action.amount, null)} from ${subAccountIn(view, action.from)} back to your swig`;
     case "toggleSubAccount":
-      return `${action.enabled ? "resume" : "pause"} ${subAccountName(action.target)}`;
+      return `${action.enabled ? "resume" : "pause"} ${subAccountIn(view, action.target)}`;
     case "closeSubAccount":
-      return `close ${subAccountName(action.target)}`;
+      return `close ${subAccountIn(view, action.target)}`;
     case "lock":
       return `hold ${formatAsset(action.amount, action.token)} for ${describeSlots(action.slots)}`;
-    case "releaseLock":
-      return `release hold ${action.lockId}`;
+    case "releaseLock": {
+      const lock = view.locks.find((entry) => entry.id === action.lockId);
+      if (lock === undefined) return "release a hold";
+      const token = lock.mint === null ? null : tokenOf(saved, lock.mint);
+      return `release the hold on ${formatAsset(lock.amount, token)}`;
+    }
     case "setRentClaimer":
-      return `send freed rent to ${who(action.to)} from now on`;
+      return `send freed rent to ${who(action.to)}`;
     case "closeTokenAccount":
       return `close the ${action.token.symbol} account`;
     case "closeWallet":
-      return "close the wallet";
+      return "close your swig";
   }
 }
 
@@ -84,17 +100,12 @@ export function capitalize(sentence: string): string {
   return sentence.replace(/^\w/, (letter) => letter.toUpperCase());
 }
 
-/** "send 0.5 SOL" becomes "sends 0.5 SOL". Every verb above follows the rule. */
-export function thirdPerson(sentence: string): string {
-  return sentence.replace(/^\w+/, "$&s");
-}
-
 function tokenOfLimit(saved: SavedWallet, limit: SpendLimit): Token | null {
   return limit.family === "token" ? tokenOf(saved, limit.mint) : null;
 }
 
 /** Null for a limit that may pay anyone. */
-function recipientOf(saved: SavedWallet, limit: SpendLimit): string | null {
+export function recipientOf(saved: SavedWallet, limit: SpendLimit): string | null {
   if (limit.family === "stake" || limit.destination === null) return null;
   const token = tokenOfLimit(saved, limit);
   const contact =
@@ -129,7 +140,7 @@ export function describeRight(saved: SavedWallet, permission: Permission): strin
   }
   switch (permission.kind) {
     case "programCurated":
-      return "Call the System, Token and Stake programs";
+      return "Call the basic programs";
     case "programScope": {
       // The examples only ask for this about the vault.
       if (permission.limit.kind !== "recurring") return "Draw from the vault";

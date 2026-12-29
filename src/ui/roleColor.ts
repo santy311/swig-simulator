@@ -1,8 +1,7 @@
 import type { CSSProperties } from "react";
 import type { AppId } from "../app/examples.ts";
-import type { SavedRole } from "../app/saved.ts";
 
-/** Which `--hue` an app has. Hue 7 is too close to the red of a refusal. */
+/** Which hue of the styles an app has. */
 const APP_HUES: Record<Exclude<AppId, "own">, number> = {
   grow: 2,
   arcade: 6,
@@ -17,28 +16,18 @@ const APP_HUES: Record<Exclude<AppId, "own">, number> = {
   admin: 6,
   recovery: 4,
 };
-const OWN_HUES = 6;
+/** For apps of your own: none of the colors of the apps that are always in the list. */
+const OWN_HUES = [4, 3, 5];
 
 function hueOf(app: AppId | null, roleId: number | null): string {
-  if (app === null) return "var(--hue-0)";
-  if (app !== "own") return `var(--hue-${APP_HUES[app]})`;
+  if (app === null) return "other";
+  if (app !== "own") return String(APP_HUES[app]);
   // Every app of your own gets its color once it is in.
-  return roleId === null ? "var(--hue-other)" : `var(--hue-${((roleId - 1) % OWN_HUES) + 1})`;
+  return String((roleId === null ? null : OWN_HUES[roleId % OWN_HUES.length]) ?? "other");
 }
 
-/** An app has one color everywhere: on its page, in the swig and in the history. */
+/** An app has one color everywhere: on its page, in the swig and in the three months. */
 export function appColor(app: AppId | null, roleId: number | null): CSSProperties {
-  return { "--role": hueOf(app, roleId) } as CSSProperties;
-}
-
-/** Lets everything inside an element find a role's color by its id. */
-export function swigColors(roles: readonly SavedRole[]): CSSProperties {
-  return Object.fromEntries(
-    roles.map((role) => [`--role-${role.id}`, hueOf(role.app, role.id)]),
-  ) as CSSProperties;
-}
-
-/** Gray for a role that is gone. */
-export function roleColor(roleId: number): CSSProperties {
-  return { "--role": `var(--role-${roleId}, var(--hue-other))` } as CSSProperties;
+  const hue = hueOf(app, roleId);
+  return { "--role": `var(--hue-${hue})`, "--on-role": `var(--on-hue-${hue})` } as CSSProperties;
 }

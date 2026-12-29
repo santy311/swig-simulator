@@ -28,8 +28,10 @@ import { approvalInstruction, type Proof } from "./keys.ts";
 /**
  * Swig instructions 16 to 23. `@swig-wallet/classic` 3.0.0 can grant these permissions but has no
  * builders for the instructions themselves, so they are laid out here from the program's
- * `interface` crate. Each one is: fixed arguments, then the acting role's proof.
+ * `interface` crate. Each one is: fixed arguments, then the acting role's proof. The first two have
+ * a builder that does not work for everybody.
  */
+const REMOVE_AUTHORITY = 2;
 const WITHDRAW_FROM_SUB_ACCOUNT_V1 = 7;
 const REPLACE_AUTHORITY = 16;
 const SET_RENT_CLAIMER = 17;
@@ -150,6 +152,24 @@ async function authorize(
   );
   const verify = getTransactionInstructionFromWeb3Instruction(sigVerifyIx.toWeb3Instruction());
   return { instructions: [verify, build(authorityPayload)], signers: [] };
+}
+
+/** Only for roles with sessions: the SDK takes everything it knows about the session for a key. */
+export function removeAuthority(
+  actor: Actor,
+  config: PublicKey,
+  payer: PublicKey,
+  roleId: number,
+): Promise<BuiltInstructions> {
+  const args = layout(16, (view) => {
+    view.setUint16(0, REMOVE_AUTHORITY, true);
+    // How long the proof is: the position of the account that signs.
+    view.setUint16(2, 1, true);
+    view.setUint32(8, actor.role.id, true);
+    view.setUint32(12, roleId, true);
+  });
+  const accounts = [writable(config), payerMeta(payer), readonly(SystemProgram.programId)];
+  return authorize(actor, accounts, args);
 }
 
 const REPLACE_AUTHORITY_DOMAIN = "swig-replace-authority-v1";

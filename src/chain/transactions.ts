@@ -1,6 +1,7 @@
 import {
   ComputeBudgetProgram,
   type Keypair,
+  PACKET_DATA_SIZE,
   type TransactionError,
   type TransactionInstruction,
   TransactionMessage,
@@ -33,6 +34,12 @@ export interface SentTransaction {
 const COMPUTE_LIMIT = 1_000_000;
 const CONFIRM_TIMEOUT_MS = 15_000;
 
+export class TooLargeError extends Error {
+  constructor() {
+    super("This is too much for one transaction.");
+  }
+}
+
 async function compile(request: TransactionRequest): Promise<VersionedTransaction> {
   const { blockhash } = await connection.getLatestBlockhash();
   const message = new TransactionMessage({
@@ -44,7 +51,13 @@ async function compile(request: TransactionRequest): Promise<VersionedTransactio
     ],
   }).compileToV0Message();
   const transaction = new VersionedTransaction(message);
-  transaction.sign([request.sponsor, ...request.signers]);
+  try {
+    transaction.sign([request.sponsor, ...request.signers]);
+  } catch (error) {
+    // The library has no room for a message that is larger than any transaction.
+    throw error instanceof RangeError ? new TooLargeError() : error;
+  }
+  if (transaction.serialize().length > PACKET_DATA_SIZE) throw new TooLargeError();
   return transaction;
 }
 

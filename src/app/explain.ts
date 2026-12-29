@@ -1,26 +1,29 @@
-import { describeSlots, nextEpochStart } from "../chain/duration.ts";
+import { describePace, describeSlots, nextEpochStart } from "../chain/duration.ts";
 import type { Refusal } from "../chain/transactions.ts";
 import type { Action } from "../swig/actions.ts";
 import { SWIG_PROGRAM } from "../swig/addresses.ts";
 import { SWIG_ERROR_NAMES } from "../swig/errorNames.ts";
 import { availableAt, type GrantedPermission, type PermissionKind } from "../swig/permissions.ts";
 import type { RoleView, WalletView } from "../swig/wallet.ts";
-import { formatAsset } from "./format.ts";
+import { formatAsset, symbolOf } from "./format.ts";
 import {
   allowanceOf,
+  describeLimit,
+  describeShare,
   formatIn,
   isUnlimited,
   limitsCharged,
+  numberIn,
   spendOf,
   toSpendLimit,
 } from "./limits.ts";
-import { roleName, tokenOf } from "./names.ts";
+import { roleName, tokenOf, whom } from "./names.ts";
 import type { SavedWallet } from "./saved.ts";
 import { describePermission } from "./sentences.ts";
 
 export interface Explanation {
   readonly reason: string;
-  /** The same in a few words, after "Refused, ". Null when only the whole reason makes sense. */
+  /** The same in a few words. Null when only the whole reason makes sense. */
   readonly brief: string | null;
   /** Slots until it is worth trying again. Null when waiting does not help. */
   readonly wait: bigint | null;
@@ -60,14 +63,15 @@ const ACCOUNT_CHANGED = 43;
 
 /** Refusals whose meaning does not depend on the role's limits. */
 const REASONS: Readonly<Record<number, string>> = {
-  25: "A role with this key already exists on the wallet.",
+  12: "That role is not in your swig any more.",
+  25: "A role with this key is already in your swig.",
   36: "This role may not open a version 1 sub-account.",
   38: "This sub-account is paused.",
   42: "The watched number does not line up with the account's data.",
   43: "The program changed more of the watched account than the number this limit covers.",
   44: "The first role cannot be changed this way.",
   48: "The token account still holds tokens. Send them out first.",
-  49: "The wallet still holds SOL. Send everything except its rent minimum out first.",
+  49: "Your swig still holds SOL. Send everything except its rent minimum out first.",
   59: "The rent receiver can only be chosen once.",
   61: "Freed rent has to go to the receiver that was already chosen.",
   63: "This role may not open sub-accounts. Even a role that can do everything needs its own permission for that.",
@@ -78,18 +82,18 @@ const REASONS: Readonly<Record<number, string>> = {
   74: "Pause the sub-account before closing it.",
   75: "Close this role's version 1 sub-account first.",
   77: "The transaction would have moved the signer's own funds, which the program never allows.",
-  78: "That would leave nobody who can manage the wallet.",
+  78: "That would leave nobody who can manage your swig.",
   82: "That hold is longer than this role may place.",
-  84: "The wallet does not have that much left to hold.",
+  84: "Your swig does not have that much left to hold.",
   85: "That is more than this role could still spend itself, so it cannot hold it either.",
   87: "Only the role that placed a hold can release it before it ends.",
   88: "Not possible while funds are on hold.",
   90: "A role cannot change how long its own holds may last.",
   1007: "A role needs at least one permission.",
-  1010: "That sub-account does not exist yet. A role that may create sub-accounts has to open it first.",
-  1011: "The same permission is in the list twice.",
-  1015: "There are two limits of the same kind for the same recipient.",
-  1016: "There are two limits of the same kind for the same token.",
+  1010: "That sub-account does not exist yet. Add Trader first: it opens one.",
+  1011: "The same permission is in the list twice. Remove one of them.",
+  1015: "There are two limits of the same kind for the same recipient. Remove one of them.",
+  1016: "There are two limits of the same kind for the same token. Remove one of them.",
   3010: "This role may not manage roles.",
   3012: "The first role can never be removed.",
   3013: "Only the first role can change itself.",
@@ -103,13 +107,16 @@ function limitReason(attempted: Attempted, granted: GrantedPermission, amount: b
   const { saved, slot } = attempted;
   const allowance = allowanceOf(saved, granted, slot);
   if (allowance === null) return because("A limit is used up.");
-  const { limit, left, refill } = allowance;
+  const { limit, left, refill, window } = allowance;
   const rest = formatIn(allowance, left);
   const spend = toSpendLimit(granted.permission);
   const size =
     spend !== null ? describePermission(saved, granted.permission) : formatIn(allowance, limit);
   if (left === limit) {
-    return { ...because(`The limit is ${size}.`), brief: `the limit is ${rest}.` };
+    return {
+      ...because(`The limit is ${size}.`),
+      brief: `Its limit is ${describeLimit(allowance)}.`,
+    };
   }
   const isEmpty = left === 0n;
   const isToOne = spend !== null && spend.family !== "stake" && spend.destination !== null;
@@ -117,7 +124,7 @@ function limitReason(attempted: Attempted, granted: GrantedPermission, amount: b
   const when = refill === null ? "" : ` It refills in ${describeSlots(refill - slot)}${since}.`;
   return {
     reason: `${isEmpty ? "Nothing is" : `Only ${rest} is`} left of ${size}.${when}`,
-    brief: isEmpty ? "nothing left." : `only ${rest} left.`,
+    brief: `${isEmpty ? "Nothing" : `Only ${numberIn(allowance, left)}`} left of the ${formatIn(allowance, limit)} you allow ${window === null ? "in total" : describePace(window)}.`,
     wait: refill === null || amount > limit ? null : refill - slot,
     fixes: [],
   };
@@ -138,6 +145,9 @@ function amountOf(action: Action): bigint {
   return "amount" in action ? action.amount : 0n;
 }
 
+/** The Stake program asks for this much on top of the rent of the stake. */
+const LEAST_STAKE = 1_000_000_000n;
+
 function balanceProblem({ view, action }: Attempted): Reason | null {
   if (action.kind === "drawFromVault") {
     const held = view.vault?.lamports ?? 0n;
@@ -150,10 +160,18 @@ function balanceProblem({ view, action }: Attempted): Reason | null {
     const sub = view.subAccounts.find((entry) => entry.version === version && entry.id === id);
     const held = sub?.lamports ?? 0n;
     // A sub-account has to keep its rent minimum too, so nearly everything can already be too much.
-    return action.amount + view.reserve > held
-      ? because(
-          `This sub-account only holds ${formatAsset(held, null)}, including its rent minimum.`,
-        )
+    if (action.amount + view.reserve <= held) return null;
+    const amount = formatAsset(held, null);
+    return {
+      ...because(`This sub-account only holds ${amount}, including its rent minimum.`),
+      brief: action.amount > held ? `The sub-account only has ${amount}.` : null,
+    };
+  }
+  if (action.kind === "closeTokenAccount") {
+    const held = view.tokens.find((entry) => entry.token.mint === action.token.mint)?.amount;
+    if (held == null) return because("This account is already closed.");
+    return held > 0n
+      ? because(`The account still holds ${formatAsset(held, action.token)}.`)
       : null;
   }
   const spend = spendOf(action);
@@ -161,14 +179,26 @@ function balanceProblem({ view, action }: Attempted): Reason | null {
   const { token, amount } = spend;
   if (token === null) {
     const spendable = view.lamports > view.reserve ? view.lamports - view.reserve : 0n;
-    return amount > spendable
-      ? because(
-          `The wallet can only spend ${formatAsset(spendable, null)}. The rest is its rent minimum.`,
-        )
+    if (amount > spendable) {
+      const held = formatAsset(view.lamports, null);
+      return {
+        ...because(
+          `Your swig can only spend ${formatAsset(spendable, null)}. The rest is its rent minimum.`,
+        ),
+        brief: amount > view.lamports ? `Your swig only has ${held}.` : null,
+      };
+    }
+    return action.kind === "stake" && amount <= LEAST_STAKE
+      ? because("A stake needs more than 1 SOL.")
       : null;
   }
   const held = view.tokens.find((entry) => entry.token.mint === token.mint)?.amount ?? 0n;
-  return amount > held ? because(`The wallet only holds ${formatAsset(held, token)}.`) : null;
+  if (amount <= held) return null;
+  return because(
+    held === 0n
+      ? `Your swig has no ${symbolOf(token)} left.`
+      : `Your swig only holds ${formatAsset(held, token)}.`,
+  );
 }
 
 function stakeProblem({ view, slot, action }: Attempted): Reason | null {
@@ -246,7 +276,7 @@ function missingPermission(attempted: Attempted, role: RoleView): Reason {
     case "closeTokenAccount":
     case "setRentClaimer":
     case "closeWallet":
-      return because(`${name} may not close anything on this wallet.`, ["closeSwig"]);
+      return because(`${name} may not close anything in your swig.`, ["closeSwig"]);
     default:
       break;
   }
@@ -257,10 +287,7 @@ function missingPermission(attempted: Attempted, role: RoleView): Reason {
     );
   }
   if (action.kind === "memo") {
-    return because(
-      `${name} may not call the Memo program. It is not one of the trusted programs.`,
-      ["program"],
-    );
+    return because(`${name} may not call the Memo program.`, ["program"]);
   }
   return because(`${name} may not do this.`, []);
 }
@@ -285,12 +312,12 @@ function heldFunds({ saved, view, slot, roleId }: Attempted): Reason {
   );
   const list = holds.map((lock) => {
     const token = lock.mint === null ? null : tokenOf(saved, lock.mint);
-    return `${formatAsset(lock.amount, token)} is held by ${roleName(saved, lock.roleId)} for another ${describeSlots(lock.expiresAt - slot)}`;
+    return `${formatAsset(lock.amount, token)} is held by ${whom(saved, lock.roleId)} for another ${describeSlots(lock.expiresAt - slot)}`;
   });
   const waits = holds.map((lock) => Number(lock.expiresAt - slot));
   return {
     reason: `That would spend funds on hold: ${list.join(", ")}.`,
-    brief: "that money is on hold.",
+    brief: "That money is on hold.",
     wait: waits.length === 0 ? null : BigInt(Math.min(...waits)),
     fixes: [],
   };
@@ -337,7 +364,7 @@ function reasonFor(attempted: Attempted, refusal: Refusal): Reason {
     stakeProblem(attempted) ??
     tightestLimit(attempted, role, amount) ??
     balanceProblem(attempted) ??
-    because("The program refused this. Try it anyway to read its log under Transactions.")
+    because("The program refused this.")
   );
 }
 
@@ -356,12 +383,9 @@ export function describeLeftovers(attempted: Attempted): string | null {
     return "Nothing caps this. The role may call the vault's program and has no limit on the vault.";
   }
   const parts = charged.flatMap((granted) => {
-    const available = availableAt(granted, slot);
-    if (available === null || available < amount) return [];
-    const limit = toSpendLimit(granted.permission);
-    const token = limit?.family === "token" ? tokenOf(saved, limit.mint) : null;
-    const size = limit === null ? "the vault limit" : describePermission(saved, granted.permission);
-    return [`${formatAsset(available - amount, token)} of ${size}`];
+    const allowance = allowanceOf(saved, granted, slot);
+    if (allowance === null || allowance.left < amount) return [];
+    return [`${numberIn(allowance, allowance.left - amount)} of its ${describeShare(allowance)}`];
   });
-  return parts.length === 0 ? null : `Leaves ${parts.join(" and ")}.`;
+  return parts.length === 0 ? null : `That leaves ${parts.join(" and ")}.`;
 }

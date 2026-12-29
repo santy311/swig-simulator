@@ -1,9 +1,10 @@
-import { type ReactNode, useEffect, useState } from "react";
-import { subAccountKey } from "../app/composer.ts";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { isAddress, subAccountKey } from "../app/composer.ts";
 import { formatAmount, parseAmount, shorten } from "../app/format.ts";
-import { subAccountName } from "../app/names.ts";
+import { roleName, subAccountName } from "../app/names.ts";
 import type { OpenWallet } from "../app/store.ts";
 import { type DurationUnit, SLOTS_PER_UNIT, toDuration } from "../chain/duration.ts";
+import { takeFocus } from "./focus.ts";
 
 /** Blanks grow with their text so a sentence keeps reading like one. */
 function widthOf(text: string, minimum = 1): { width: string } {
@@ -73,6 +74,53 @@ export function TextField({ label, value, onChange, isInvalid, placeholder }: Te
   );
 }
 
+const PASTE_HERE = "Paste an address";
+
+interface AddressInputProps {
+  readonly label: string;
+  /** Null when there is no address after all. */
+  readonly onDone: (address: string | null) => void;
+}
+
+/**
+ * Any address. It is taken when it was pasted, or when whoever types is done: without its last
+ * letter it is often an address too, but of somebody else.
+ */
+function AddressInput({ label, onDone }: AddressInputProps) {
+  const [text, setText] = useState("");
+  const finish = (typed: string) => {
+    const address = typed.trim();
+    if (address === "") onDone(null);
+    else if (isAddress(address)) onDone(address);
+  };
+  return (
+    <input
+      ref={takeFocus}
+      className="blank"
+      aria-label={label}
+      aria-invalid={text !== "" && !isAddress(text.trim())}
+      autoComplete="off"
+      spellCheck={false}
+      placeholder={PASTE_HERE}
+      style={widthOf(text === "" ? PASTE_HERE : text)}
+      value={text}
+      onChange={({ target, nativeEvent }) => {
+        setText(target.value);
+        const isPasted =
+          nativeEvent instanceof InputEvent && nativeEvent.inputType.startsWith("insertFrom");
+        if (isPasted) finish(target.value);
+      }}
+      onKeyDown={({ key }) => {
+        if (key === "Enter") finish(text);
+      }}
+      onBlur={({ currentTarget }) => {
+        // Whoever only looks for the address in another window comes back to this field.
+        if (document.activeElement !== currentTarget) finish(text);
+      }}
+    />
+  );
+}
+
 interface NumberFieldProps {
   readonly label: string;
   readonly value: number;
@@ -111,15 +159,17 @@ export function NumberField({ label, value, minimum, maximum, onChange }: Number
 }
 
 interface SelectProps {
+  readonly ref?: Ref<HTMLSelectElement>;
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly children: ReactNode;
 }
 
-export function Select({ label, value, onChange, children }: SelectProps) {
+export function Select({ ref, label, value, onChange, children }: SelectProps) {
   return (
     <select
+      ref={ref ?? null}
       className="blank"
       aria-label={label}
       value={value}
@@ -213,16 +263,60 @@ export function RoleSelect({ label, wallet, value, onChange }: RoleSelectProps) 
       {!isKnown && <option value={value}>Role {value}</option>}
       {wallet.saved.roles.map((role) => (
         <option key={role.id} value={role.id}>
-          {role.name}
+          {roleName(wallet.saved, role.id)}
         </option>
       ))}
     </Select>
   );
 }
 
-const ANYONE = "anyone";
 const PASTE = "paste";
-const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+interface AddressSelectProps {
+  readonly label: string;
+  /** Empty while there is none. */
+  readonly value: string;
+  /** Names by address. */
+  readonly known: ReadonlyMap<string, string>;
+  readonly onChange: (address: string) => void;
+}
+
+/** Pick an address that has a name, or paste any other one. */
+export function AddressSelect({ label, value, known, onChange }: AddressSelectProps) {
+  const [isPasting, setIsPasting] = useState(false);
+  const select = useRef<HTMLSelectElement>(null);
+  if (isPasting) {
+    return (
+      <AddressInput
+        label={`${label}, address`}
+        onDone={(address) => {
+          setIsPasting(false);
+          if (address !== null) onChange(address);
+          // By then a click or the Tab key has moved the focus on. After Enter it would be lost.
+          requestAnimationFrame(() => takeFocus(select.current));
+        }}
+      />
+    );
+  }
+  return (
+    <Select
+      ref={select}
+      label={label}
+      value={value}
+      onChange={(next) => (next === PASTE ? setIsPasting(true) : onChange(next))}
+    >
+      {[...known].map(([address, name]) => (
+        <option key={address} value={address}>
+          {name}
+        </option>
+      ))}
+      {value !== "" && !known.has(value) && <option value={value}>{shorten(value)}</option>}
+      <option value={PASTE}>Paste an address…</option>
+    </Select>
+  );
+}
+
+const ANYONE = "";
 
 interface RecipientFieldProps {
   readonly label: string;
@@ -233,7 +327,6 @@ interface RecipientFieldProps {
   readonly canBeAnyone: boolean;
 }
 
-/** Pick someone, or paste an address. */
 export function RecipientField({
   label,
   wallet,
@@ -241,50 +334,20 @@ export function RecipientField({
   onChange,
   canBeAnyone,
 }: RecipientFieldProps) {
-  const [pasted, setPasted] = useState<string | null>(null);
   const { saved, view } = wallet;
-  const known = [
-    ...saved.contacts,
-    ...view.subAccounts.map((sub) => ({ name: subAccountName(sub), address: sub.address })),
-  ];
-  const isKnown = value === null || known.some((entry) => entry.address === value);
-  if (pasted !== null) {
-    return (
-      <TextField
-        label={`${label}, address`}
-        value={pasted}
-        placeholder="Paste an address"
-        isInvalid={pasted !== "" && !ADDRESS.test(pasted.trim())}
-        onChange={(next) => {
-          const address = next.trim();
-          if (!ADDRESS.test(address)) {
-            setPasted(next);
-            return;
-          }
-          setPasted(null);
-          onChange(address);
-        }}
-      />
-    );
-  }
+  // By address, because a limit can make a contact of a sub-account.
+  const known = new Map([
+    ...(canBeAnyone ? [[ANYONE, "anyone"] as const] : []),
+    ...saved.contacts.map(({ name, address }) => [address, name] as const),
+    ...view.subAccounts.map((sub) => [sub.address, subAccountName(sub)] as const),
+  ]);
   return (
-    <Select
+    <AddressSelect
       label={label}
       value={value ?? ANYONE}
-      onChange={(next) => {
-        if (next === PASTE) setPasted("");
-        else onChange(next === ANYONE ? null : next);
-      }}
-    >
-      {canBeAnyone && <option value={ANYONE}>anyone</option>}
-      {known.map((entry) => (
-        <option key={entry.address} value={entry.address}>
-          {entry.name}
-        </option>
-      ))}
-      {!isKnown && value !== null && <option value={value}>{shorten(value)}</option>}
-      <option value={PASTE}>Paste an address…</option>
-    </Select>
+      known={known}
+      onChange={(next) => onChange(next === ANYONE ? null : next)}
+    />
   );
 }
 

@@ -59,7 +59,24 @@ function Person({ x, isYou }: { readonly x: number; readonly isYou: boolean }) {
 
 const KEY = "M0-34a34 34 0 1 0 31 48h33l12-12 12 12 14-14-14-14h-57a34 34 0 0 0-31-20z";
 
-/** One drawing for each app, 360 by 220, in the app's own color. */
+/** Where each drawing begins and how wide it is. All of them are 220 high. */
+const PLACES: Record<AppId, string> = {
+  grow: "20 0 320 220",
+  arcade: "0 0 360 220",
+  agent: "0 0 360 220",
+  shop: "54 0 212 220",
+  phone: "60 0 224 220",
+  staker: "30 0 265 220",
+  desk: "40 0 259 220",
+  trader: "20 0 286 220",
+  keeper: "46 0 218 220",
+  accountant: "50 0 230 220",
+  admin: "22 0 320 220",
+  recovery: "27 0 246 220",
+  own: "0 0 330 220",
+};
+
+/** One drawing for each app, in the app's own color. */
 const ART: Record<AppId, ReactNode> = {
   grow: (
     <>
@@ -98,25 +115,25 @@ const ART: Record<AppId, ReactNode> = {
     </>
   ),
   shop: (
-    <g transform="translate(-54 0)">
+    <>
       <circle className="pale" cx="160" cy="110" r="106" />
       <path className="line" d="M130 66q-10-12 0-24t0-24M166 66q-10-12 0-24t0-24" />
       <path className="line" d="M208 102h14a24 24 0 0 1 0 48h-20" />
       <path className="solid" d="M88 86h122v44a44 44 0 0 1-44 44h-34a44 44 0 0 1-44-44z" />
       <rect className="mid" x="72" y="184" width="154" height="10" rx="5" />
-    </g>
+    </>
   ),
   phone: (
-    <g transform="translate(-60 0)">
+    <>
       <rect className="solid" x="60" y="4" width="112" height="212" rx="24" />
       <rect className="paper" x="70" y="14" width="92" height="192" rx="16" />
       <circle className="pale" cx="116" cy="102" r="30" />
       <path className="line" d="M103 103l9 9 17-19" />
       <path className="line" d="M206 78q20 32 0 64M234 60q32 50 0 100M262 42q44 68 0 136" />
-    </g>
+    </>
   ),
   staker: (
-    <g transform="translate(-30 0)">
+    <>
       <rect className="mid" x="30" y="176" width="70" height="18" rx="9" />
       <rect className="mid" x="122" y="176" width="70" height="18" rx="9" />
       <rect className="mid" x="122" y="153" width="70" height="18" rx="9" />
@@ -125,10 +142,10 @@ const ART: Record<AppId, ReactNode> = {
       <rect className="mid" x="214" y="130" width="70" height="18" rx="9" />
       <path className="line" d="M249 126V74" />
       <path className="solid" d="M249 82q-46 2-50-42 46-2 50 42zM249 66q0-42 46-46 2 44-46 46z" />
-    </g>
+    </>
   ),
   desk: (
-    <g transform="translate(-40 0)">
+    <>
       <rect
         className="mid"
         x="70"
@@ -142,10 +159,10 @@ const ART: Record<AppId, ReactNode> = {
       <rect className="paper" x="62" y="80" width="40" height="30" rx="7" />
       <rect className="mid" x="62" y="146" width="96" height="10" rx="5" />
       <rect className="mid" x="62" y="164" width="60" height="10" rx="5" />
-    </g>
+    </>
   ),
   trader: (
-    <g transform="translate(-20 0)">
+    <>
       <Candle x={20} top={128} height={44} isUp />
       <Candle x={64} top={108} height={36} isUp={false} />
       <Candle x={108} top={92} height={58} isUp />
@@ -153,10 +170,10 @@ const ART: Record<AppId, ReactNode> = {
       <Candle x={196} top={82} height={50} isUp={false} />
       <Candle x={240} top={48} height={62} isUp />
       <Candle x={284} top={30} height={44} isUp />
-    </g>
+    </>
   ),
   keeper: (
-    <g transform="translate(-46 0)">
+    <>
       <rect className="solid" x="60" y="8" width="204" height="196" rx="24" />
       <rect className="paper" x="76" y="24" width="172" height="164" rx="14" />
       <circle className="pale" cx="162" cy="106" r="48" />
@@ -165,10 +182,10 @@ const ART: Record<AppId, ReactNode> = {
       <circle className="solid" cx="162" cy="106" r="11" />
       <rect className="mid" x="46" y="50" width="14" height="36" rx="5" />
       <rect className="mid" x="46" y="126" width="14" height="36" rx="5" />
-    </g>
+    </>
   ),
   accountant: (
-    <g transform="translate(-50 0)">
+    <>
       <rect className="paper" x="50" y="0" width="230" height="220" rx="16" />
       {[36, 80, 124].map((y) => (
         <g key={y}>
@@ -179,17 +196,17 @@ const ART: Record<AppId, ReactNode> = {
         </g>
       ))}
       <rect className="solid" x="74" y="172" width="182" height="16" rx="8" />
-    </g>
+    </>
   ),
   admin: (
-    <g transform="translate(-22 0)">
+    <>
       <Person x={60} isYou={false} />
       <Person x={250} isYou={false} />
       <circle className="site-hole" cx="155" cy="84" r="30" />
       <Person x={155} isYou />
       <circle className="paper" cx="318" cy="120" r="24" />
       <path className="line" d="M318 109v22M307 120h22" />
-    </g>
+    </>
   ),
   recovery: (
     <>
@@ -212,7 +229,7 @@ const ART: Record<AppId, ReactNode> = {
 
 export function AppArt({ id }: { readonly id: AppId }) {
   return (
-    <svg className="art" viewBox="0 0 360 220" data-app={id} aria-hidden>
+    <svg className="art" viewBox={PLACES[id]} aria-hidden>
       {ART[id]}
     </svg>
   );

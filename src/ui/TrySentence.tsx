@@ -1,21 +1,16 @@
-import { CircleCheck, CircleX } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
-  type Composed,
   chosenSubAccount,
-  compose,
   resolveRecipient,
   subAccountKey,
   TRY_GROUPS,
   type TryForm,
+  typedAmount,
 } from "../app/composer.ts";
 import { formatAsset } from "../app/format.ts";
-import { changeForm, changeHabit, skipAhead, slideTo, tryNow } from "../app/guide.ts";
 import { tokenOf } from "../app/names.ts";
-import { applyFixes } from "../app/roles.ts";
-import type { Habit, SavedRole } from "../app/saved.ts";
-import { type OpenWallet, type Preview, preview, useSimulator } from "../app/store.ts";
-import { describeSlots } from "../chain/duration.ts";
+import type { Habit } from "../app/saved.ts";
+import type { OpenWallet } from "../app/store.ts";
 import {
   AssetSelect,
   DurationField,
@@ -32,12 +27,13 @@ interface BlanksProps {
   readonly onChange: (patch: Partial<TryForm>) => void;
 }
 
-function AmountBlank({ form, onChange }: Omit<BlanksProps, "wallet">) {
+function AmountBlank({ wallet, form, onChange }: BlanksProps) {
   return (
     <TextField
       label="Amount"
       value={form.amount}
       placeholder="0.5"
+      isInvalid={form.amount !== "" && typedAmount(wallet.saved, form) === null}
       onChange={(amount) => onChange({ amount })}
     />
   );
@@ -76,7 +72,7 @@ function Blanks({ wallet, form, onChange }: BlanksProps) {
     case "send":
       return (
         <>
-          <AmountBlank form={form} onChange={onChange} />{" "}
+          <AmountBlank wallet={wallet} form={form} onChange={onChange} />{" "}
           <AssetSelect
             wallet={wallet}
             hasSol
@@ -90,7 +86,7 @@ function Blanks({ wallet, form, onChange }: BlanksProps) {
     case "stake":
       return (
         <>
-          <AmountBlank form={form} onChange={onChange} /> SOL
+          <AmountBlank wallet={wallet} form={form} onChange={onChange} /> SOL
         </>
       );
     case "startSession":
@@ -110,7 +106,7 @@ function Blanks({ wallet, form, onChange }: BlanksProps) {
         <>
           {form.kind === "withdrawStake" && (
             <>
-              <AmountBlank form={form} onChange={onChange} /> SOL from{" "}
+              <AmountBlank wallet={wallet} form={form} onChange={onChange} /> SOL from{" "}
             </>
           )}
           <Select
@@ -141,7 +137,7 @@ function Blanks({ wallet, form, onChange }: BlanksProps) {
       return (
         <>
           <SubAccountBlank wallet={wallet} form={form} onChange={onChange} />:{" "}
-          <AmountBlank form={form} onChange={onChange} /> SOL to{" "}
+          <AmountBlank wallet={wallet} form={form} onChange={onChange} /> SOL to{" "}
           <RecipientBlank wallet={wallet} form={form} onChange={onChange} />
         </>
       );
@@ -149,7 +145,7 @@ function Blanks({ wallet, form, onChange }: BlanksProps) {
       return (
         <>
           <SubAccountBlank wallet={wallet} form={form} onChange={onChange} />:{" "}
-          <AmountBlank form={form} onChange={onChange} /> SOL
+          <AmountBlank wallet={wallet} form={form} onChange={onChange} /> SOL
         </>
       );
     case "toggleSubAccount":
@@ -158,7 +154,7 @@ function Blanks({ wallet, form, onChange }: BlanksProps) {
     case "lock":
       return (
         <>
-          <AmountBlank form={form} onChange={onChange} />{" "}
+          <AmountBlank wallet={wallet} form={form} onChange={onChange} />{" "}
           <AssetSelect
             wallet={wallet}
             hasSol
@@ -224,16 +220,16 @@ const TRY_KINDS = TRY_GROUPS.flatMap((group) => group.options.map((option) => op
 
 const EVERY = ["day", "week", "month"] as const;
 
-interface HabitSentenceProps {
+interface TrySentenceProps {
   readonly wallet: OpenWallet;
-  readonly habit: Habit;
+  readonly form: TryForm;
   readonly onForm: (patch: Partial<TryForm>) => void;
-  readonly onEvery: (every: Habit["every"]) => void;
+  /** "every week", for somebody who does it by themselves. */
+  readonly children?: ReactNode;
 }
 
-/** What a role tries, whether it may or not: any action, once or again and again. */
-export function HabitSentence({ wallet, habit, onForm, onEvery }: HabitSentenceProps) {
-  const { form, every } = habit;
+/** What somebody tries, whether they may or not: any action there is. */
+export function TrySentence({ wallet, form, onForm, children }: TrySentenceProps) {
   return (
     <p className="sentence">
       <Select
@@ -254,131 +250,27 @@ export function HabitSentence({ wallet, habit, onForm, onEvery }: HabitSentenceP
           </optgroup>
         ))}
       </Select>{" "}
-      <Blanks wallet={wallet} form={form} onChange={onForm} />{" "}
-      <Select
-        label="How often"
-        value={every ?? "asked"}
-        onChange={(next) => onEvery(EVERY.find((entry) => entry === next) ?? null)}
-      >
-        <option value="day">every day</option>
-        <option value="week">every week</option>
-        <option value="month">every month</option>
-        <option value="asked">only when I try it</option>
-      </Select>
+      <Blanks wallet={wallet} form={form} onChange={onForm} /> {children}
     </p>
   );
 }
 
-const PREVIEW_DELAY_MS = 220;
-
-/** Asks the program again whenever the sentence or the wallet changes. */
-export function usePreview(wallet: OpenWallet, roleId: number, composed: Composed): Preview | null {
-  const [answer, setAnswer] = useState<Preview | null>(null);
-  const isBusy = useSimulator((state) => state.busy !== null);
-  useEffect(() => {
-    if (composed.kind === "incomplete" || isBusy) return;
-    let isCurrent = true;
-    const timer = setTimeout(async () => {
-      const next = await preview(wallet, roleId, composed.action);
-      if (isCurrent) setAnswer(next);
-    }, PREVIEW_DELAY_MS);
-    return () => {
-      isCurrent = false;
-      clearTimeout(timer);
-    };
-  }, [wallet, roleId, composed, isBusy]);
-  return composed.kind === "incomplete" ? null : answer;
+interface EverySelectProps {
+  readonly every: Habit["every"];
+  readonly onEvery: (every: Habit["every"]) => void;
 }
 
-interface VerdictProps {
-  readonly role: SavedRole;
-  readonly composed: Composed;
-  readonly answer: Preview | null;
-}
-
-/** What would happen, in one line, before anything is sent. */
-function Verdict({ role, composed, answer }: VerdictProps) {
-  if (composed.kind === "incomplete") return <p className="verdict">{composed.hint}</p>;
-  if (answer === null) return <p className="verdict">…</p>;
-  if (answer.kind === "allowed") {
-    return (
-      <p className="verdict" data-kind="allowed">
-        <CircleCheck size={16} aria-hidden /> Allowed now. {answer.note}
-      </p>
-    );
-  }
-  if (answer.kind === "blocked") return <p className="verdict">{answer.reason}</p>;
-  const { reason, fixes, technical, wait } = answer.explanation;
+export function EverySelect({ every, onEvery }: EverySelectProps) {
   return (
-    <p className="verdict" data-kind="refused" title={technical}>
-      <CircleX size={16} aria-hidden /> Refused now. {reason}{" "}
-      {fixes.length > 0 && (
-        <button
-          type="button"
-          className="link"
-          onClick={() => applyFixes(role.id, fixes, composed.action)}
-        >
-          Allow it
-        </button>
-      )}
-      {wait !== null && (
-        <button type="button" className="link" onClick={() => skipAhead(wait)}>
-          Skip {describeSlots(wait)}
-        </button>
-      )}
-    </p>
-  );
-}
-
-interface TryItProps {
-  readonly wallet: OpenWallet;
-  readonly role: SavedRole;
-  /** The slider went back. The chain cannot. */
-  readonly isPast: boolean;
-}
-
-export function TryIt({ wallet, role, isPast }: TryItProps) {
-  const isBusy = useSimulator((state) => state.busy !== null);
-  const { saved, view } = wallet;
-  const composed = useMemo(
-    () => compose(saved, view, role.id, role.form),
-    [saved, view, role.id, role.form],
-  );
-  const answer = usePreview(wallet, role.id, composed);
-  return (
-    <div className="try">
-      <HabitSentence
-        wallet={wallet}
-        habit={role}
-        onForm={(patch) => changeForm(role.id, patch)}
-        onEvery={(every) => changeHabit(role.id, { every })}
-      />
-      {isPast ? (
-        <p className="verdict">
-          You are looking at an earlier week.{" "}
-          <button
-            type="button"
-            className="link"
-            onClick={() => slideTo(view.slot - saved.start.slot)}
-          >
-            Back to now
-          </button>
-        </p>
-      ) : (
-        <div className="try-line">
-          <div aria-live="polite">
-            <Verdict role={role} composed={composed} answer={answer} />
-          </div>
-          <button
-            type="button"
-            className="button"
-            disabled={composed.kind === "incomplete" || isBusy}
-            onClick={() => tryNow(role.id)}
-          >
-            Try it now
-          </button>
-        </div>
-      )}
-    </div>
+    <Select
+      label="How often"
+      value={every ?? "asked"}
+      onChange={(next) => onEvery(EVERY.find((entry) => entry === next) ?? null)}
+    >
+      <option value="day">every day</option>
+      <option value="week">every week</option>
+      <option value="month">every month</option>
+      <option value="asked">only when I press the button</option>
+    </Select>
   );
 }

@@ -1,10 +1,9 @@
-import { Keypair } from "@solana/web3.js";
+import { Keypair, PublicKey } from "@solana/web3.js";
 import { SLOTS_PER_UNIT } from "../chain/duration.ts";
 import type { Action } from "../swig/actions.ts";
 import { createKey } from "../swig/keys.ts";
-import type { SubAccountRef, SubAccountView, WalletView } from "../swig/wallet.ts";
-import { isFixed } from "./examples.ts";
-import { decimalsOf, parseAmount, SOL_DECIMALS, symbolOf } from "./format.ts";
+import type { SubAccountRef, SubAccountView, Token, WalletView } from "../swig/wallet.ts";
+import { decimalsOf, parseAmount, symbolOf } from "./format.ts";
 import type { SavedRole, SavedWallet } from "./saved.ts";
 
 export type TryKind =
@@ -60,20 +59,20 @@ export const TRY_GROUPS: readonly {
     ],
   },
   {
-    title: "Holds",
+    title: "Money on hold",
     options: [
       { kind: "lock", label: "Hold" },
       { kind: "releaseLock", label: "Release the hold on" },
     ],
   },
   {
-    title: "Wallet",
+    title: "Your swig",
     options: [
       { kind: "removeRole", label: "Remove" },
       { kind: "replaceKey", label: "Replace the key of" },
       { kind: "setRentClaimer", label: "Give freed rent to" },
       { kind: "closeTokenAccount", label: "Close the account for" },
-      { kind: "closeWallet", label: "Close the wallet" },
+      { kind: "closeWallet", label: "Close your swig" },
     ],
   },
 ];
@@ -113,7 +112,15 @@ export type Composed =
   /** Something still has to be filled in, or there is nothing to do this to. */
   | { readonly kind: "incomplete"; readonly hint: string };
 
-const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+/** Not every text that looks like an address is one: it also has to have the right length. */
+export function isAddress(text: string): boolean {
+  try {
+    new PublicKey(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function resolveRecipient(
   saved: SavedWallet,
@@ -125,7 +132,7 @@ export function resolveRecipient(
   if (contact !== undefined) return contact.address;
   const sub = view.subAccounts.find((entry) => subAccountKey(entry) === wanted);
   if (sub !== undefined) return sub.address;
-  return ADDRESS.test(wanted) ? wanted : null;
+  return isAddress(wanted) ? wanted : null;
 }
 
 export function subAccountKey(ref: SubAccountRef): string {
@@ -138,11 +145,22 @@ export function chosenSubAccount(view: WalletView, form: TryForm): SubAccountVie
   return chosen ?? view.subAccounts[0] ?? null;
 }
 
-/** What a role does next. An example that signs with sessions first starts one by itself. */
-export function nextForm({ id, app, form }: SavedRole, view: WalletView): TryForm {
+/** What a role does next. One that signs with sessions first starts one by itself. */
+export function nextForm({ id, form }: SavedRole, view: WalletView): TryForm {
   const session = view.roles.find((role) => role.id === id)?.session ?? null;
   const isOver = session !== null && (session.key === null || session.expiresAt < view.slot);
-  return isFixed(app) && isOver ? { ...form, kind: "startSession" } : form;
+  return isOver ? { ...form, kind: "startSession" } : form;
+}
+
+/** What the amount is of. Null is SOL: only what is sent or held can be a token. */
+function assetOf({ tokens }: SavedWallet, { kind, asset }: TryForm): Token | null {
+  if (kind !== "send" && kind !== "lock") return null;
+  return tokens.find((token) => token.mint === asset) ?? null;
+}
+
+/** Null while what was typed is not an amount. */
+export function typedAmount(saved: SavedWallet, form: TryForm): bigint | null {
+  return parseAmount(form.amount, decimalsOf(assetOf(saved, form)));
 }
 
 const hint = (text: string): Composed => ({ kind: "incomplete", hint: text });
@@ -156,14 +174,16 @@ export function compose(
   form: TryForm,
 ): Composed {
   const token = saved.tokens.find((entry) => entry.mint === form.asset) ?? null;
-  const usesToken = form.kind === "send" || form.kind === "lock";
-  const amount = parseAmount(form.amount, usesToken ? decimalsOf(token) : SOL_DECIMALS);
+  const amount = typedAmount(saved, form);
   const recipient = resolveRecipient(saved, view, form.recipient);
   const sub = chosenSubAccount(view, form);
-  const needAmount = hint(`Type an amount of ${usesToken ? symbolOf(token) : "SOL"}.`);
+  const needAmount = hint(`Type an amount of ${symbolOf(assetOf(saved, form))}.`);
   const needRecipient = hint("Pick a recipient, or paste an address.");
   const needSubAccount = hint("There is no sub-account yet. Open one first.");
   const hasAmount = amount !== null && amount > 0n;
+  const target = saved.roles.find((role) => role.id === form.targetRoleId);
+  const isAlone = saved.roles.length === 1;
+  const needRole = hint(isAlone ? "Nobody else is in your swig yet." : "That role is gone.");
 
   switch (form.kind) {
     case "send":
@@ -219,20 +239,20 @@ export function compose(
       return ready({ kind: "releaseLock", lockId: lock.id });
     }
     case "removeRole":
-      return ready({ kind: "removeRole", roleId: form.targetRoleId });
+      if (target === undefined) return needRole;
+      return ready({ kind: "removeRole", roleId: target.id });
     case "replaceKey": {
-      const target = saved.roles.find((role) => role.id === form.targetRoleId);
-      if (target === undefined) return hint("That role is gone.");
+      if (target === undefined) return needRole;
       // The program only takes a new key of the same type.
       const key = createKey(target.key.kind);
       if (key.kind === "program") return hint("Another program approves for it. There is no key.");
-      return ready({ kind: "replaceKey", roleId: form.targetRoleId, key });
+      return ready({ kind: "replaceKey", roleId: target.id, key });
     }
     case "setRentClaimer":
       return recipient === null ? needRecipient : ready({ kind: "setRentClaimer", to: recipient });
     case "closeTokenAccount": {
       const closing = token ?? saved.tokens[0];
-      if (closing === undefined) return hint("The wallet has no token accounts.");
+      if (closing === undefined) return hint("Your swig has no token accounts.");
       if (recipient === null) return needRecipient;
       return ready({ kind: "closeTokenAccount", token: closing, to: recipient });
     }

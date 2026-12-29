@@ -10,8 +10,8 @@ export const SLOTS_PER_UNIT: Record<DurationUnit, bigint> = {
   hours: SLOTS_PER_SECOND * 3_600n,
   days: SLOTS_PER_SECOND * 86_400n,
   weeks: SLOTS_PER_SECOND * 604_800n,
-  /** Spend limits have no calendar. A month is 30 days. */
-  months: SLOTS_PER_SECOND * 86_400n * 30n,
+  /** Spend limits have no calendar. A month is four weeks, so that both begin together. */
+  months: SLOTS_PER_SECOND * 604_800n * 4n,
 };
 
 export const SLOTS_PER_MONTH = SLOTS_PER_UNIT.months;

@@ -89,7 +89,7 @@ it("goes on after the page was closed in the middle of a month", async () => {
     ]);
     await store.connect();
     const slideToWeek = (week: number) =>
-      guide.slideTo(story.momentOfWeek(store.openWallet().saved, week));
+      guide.slideTo(story.momentOfStop(store.openWallet().saved, week));
     const outcomes = () =>
       store.openWallet().saved.receipts.map(({ outcome }) => (outcome.kind === "allowed" ? 1 : 0));
     return { store, roles, slideToWeek, outcomes };
@@ -106,6 +106,6 @@ it("goes on after the page was closed in the middle of a month", async () => {
   expect(second.store.openWallet().saved).toEqual(before.saved);
   expect(second.store.openWallet().view.roles).toEqual(before.view.roles);
   await second.slideToWeek(6);
-  // Letting it in, then two a month: week 3 and 4 are refused, week 5 and 6 are not.
-  expect(second.outcomes()).toEqual([1, 1, 0, 0, 1, 1, 1]);
+  // Creating the swig, letting it in, then two a month: week 3 and 4 are refused, 5 and 6 are not.
+  expect(second.outcomes()).toEqual([1, 1, 0, 0, 1, 1, 1, 1]);
 });
