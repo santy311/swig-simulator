@@ -32,6 +32,16 @@ export interface Contact {
   readonly address: string;
 }
 
+/** Everything that playing the three months may change, as it was right before. */
+export interface BeforePlay {
+  /** Null when the chain is a surfpool, which cannot go back. */
+  readonly chain: ChainState | null;
+  readonly roles: readonly SavedRole[];
+  readonly stakeCount: number;
+  /** Receipts with a higher id came later. */
+  readonly lastReceiptId: number;
+}
+
 /** What the browser remembers. Everything else is read from the chain. */
 export interface SavedWallet {
   /** The wallet id the addresses derive from, as hex. */
@@ -43,6 +53,8 @@ export interface SavedWallet {
   readonly roles: readonly SavedRole[];
   /** Where the slider begins, and the swig as it was then. */
   readonly start: { readonly slot: bigint; readonly view: WalletView };
+  /** Null until somebody did something by themselves. */
+  readonly beforePlay: BeforePlay | null;
   readonly contacts: readonly Contact[];
   readonly tokens: readonly Token[];
   readonly stakeCount: number;
@@ -54,11 +66,15 @@ export interface SavedWallet {
 /** The two only make sense together, so they are written together. */
 interface Saved {
   readonly wallet: SavedWallet;
+  /** Where the slider stood. */
+  readonly moment: bigint;
   /** Null when the chain is a surfpool, which remembers by itself. */
   readonly chain: ChainState | null;
 }
 
-const STORAGE_KEY = "swig-simulator";
+export const STORAGE_KEY = "swig-simulator";
+/** Goes up when a swig that was saved before does not fit any more. */
+const VERSION = 2;
 
 function replaceBigint(_key: string, value: unknown): unknown {
   return typeof value === "bigint" ? { $bigint: value.toString() } : value;
@@ -84,6 +100,7 @@ function isSavedWallet(value: unknown): value is SavedWallet {
     Array.isArray(value.contacts) &&
     "tokens" in value &&
     Array.isArray(value.tokens) &&
+    "beforePlay" in value &&
     "receipts" in value &&
     Array.isArray(value.receipts)
   );
@@ -93,10 +110,18 @@ function isSaved(value: unknown): value is Saved {
   return (
     typeof value === "object" &&
     value !== null &&
+    "version" in value &&
+    value.version === VERSION &&
+    "moment" in value &&
     "chain" in value &&
     "wallet" in value &&
     isSavedWallet(value.wallet)
   );
+}
+
+/** Also when it is from another version, which cannot be read. */
+export function hasSaved(): boolean {
+  return localStorage.getItem(STORAGE_KEY) !== null;
 }
 
 export function readSaved(): Saved | null {
@@ -113,5 +138,8 @@ export function readSaved(): Saved | null {
 
 export function writeSaved(saved: Saved | null): void {
   if (saved === null) localStorage.removeItem(STORAGE_KEY);
-  else localStorage.setItem(STORAGE_KEY, JSON.stringify(saved, replaceBigint));
+  else {
+    const text = JSON.stringify({ ...saved, version: VERSION }, replaceBigint);
+    localStorage.setItem(STORAGE_KEY, text);
+  }
 }

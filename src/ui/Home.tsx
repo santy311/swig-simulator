@@ -1,116 +1,119 @@
+import { useEffect, useMemo, useRef, ViewTransition } from "react";
+import { APPS, type AppId, isFixed } from "../app/examples.ts";
+import type { SavedRole } from "../app/saved.ts";
 import {
-  DndContext,
-  type DragEndEvent,
-  DragOverlay,
-  PointerSensor,
-  pointerWithin,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
-import { CATALOG, type PermissionInfo } from "../app/catalog.ts";
-import { APPS } from "../app/examples.ts";
-import { addPermission, openRole } from "../app/roles.ts";
-import { SITES } from "../app/sites.ts";
-import { type OpenWallet, useSimulator } from "../app/store.ts";
-import { shownSlot, viewAt, viewBefore } from "../app/story.ts";
+  type OpenWallet,
+  type RoleDraft,
+  type SimulatorState,
+  useSimulator,
+} from "../app/store.ts";
+import { hasWeeks, shownAt } from "../app/story.ts";
 import { Apps } from "./Apps.tsx";
-import { Browser, EmptyPage, NewAppPage, RolePage } from "./Browser.tsx";
-import { FlyingMoney } from "./FlyingMoney.tsx";
-import { useFlights } from "./flights.ts";
+import { Builder } from "./Builder.tsx";
 import { STACKED } from "./opening.ts";
-import { swigColors } from "./roleColor.ts";
-import { Timeline } from "./Timeline.tsx";
+import { NewAppPage, ReadyPage, RoleBanner } from "./Page.tsx";
+import { Approval, RoleCard } from "./RoleCard.tsx";
+import { Stage } from "./Stage.tsx";
+import { TimeCard } from "./TimeCard.tsx";
 import { Transactions } from "./Transactions.tsx";
 import { Treasury } from "./Treasury.tsx";
 
-/** The whole simulator: the swig and the apps on the left, and one web page with time below it. */
-export function Home({ wallet }: { readonly wallet: OpenWallet }) {
-  const moment = useSimulator((state) => state.moment);
-  const page = useDeferredValue(useSimulator((state) => state.page));
-  const [dragged, setDragged] = useState<PermissionInfo | null>(null);
-  // Permissions are also buttons: only a real drag, not a click, picks one up.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+interface RolePopupProps {
+  readonly wallet: OpenWallet;
+  /** Null while the open page is of an app without a role. */
+  readonly role: SavedRole | null;
+  readonly app: AppId | null;
+  readonly drafts: readonly RoleDraft[];
+}
 
-  const { saved } = wallet;
-  const slot = shownSlot(saved.start.slot, moment, wallet.view.slot);
-  const visible = useMemo(
-    () => saved.receipts.filter((receipt) => receipt.slot <= slot),
-    [saved.receipts, slot],
-  );
-  const { flights, land, finish } = useFlights(visible, saved.start.slot);
-  const view = useMemo(() => viewAt(wallet, slot), [wallet, slot]);
-  // Nothing is told before it is seen: a try counts once its money has arrived.
-  const waiting = flights.filter((flight) => !flight.hasLanded).map((flight) => flight.use);
-  const landed = visible.filter((receipt) => !waiting.includes(receipt));
-  const [first] = waiting.toSorted((left, right) => left.id - right.id);
-  const shown = {
-    slot,
-    view: first === undefined ? view : viewBefore(wallet, first.id),
-    flights,
-    isPast: slot < wallet.view.slot,
+/** The role of the open page: to approve it, to look at it, or to put it together. */
+function RolePopup({ wallet, role, app, drafts }: RolePopupProps) {
+  const draft =
+    drafts.find((entry) =>
+      role === null ? entry.roleId === null && entry.app === app : entry.roleId === role.id,
+    ) ?? null;
+  if (app === null || !isFixed(app)) return <Builder wallet={wallet} role={role} draft={draft} />;
+  if (draft !== null) return <Approval wallet={wallet} draft={draft} app={app} />;
+  return role === null ? null : <RoleCard wallet={wallet} role={role} app={app} />;
+}
+
+interface HomeProps {
+  readonly wallet: OpenWallet;
+  /** What is on screen. It follows the simulator, one whole change at a time. */
+  readonly screen: SimulatorState;
+}
+
+/** The whole simulator: the swig and the apps on the left, and one app with time on the right. */
+export function Home({ wallet, screen }: HomeProps) {
+  const { moment } = screen;
+  const { roles } = wallet.saved;
+  const live = {
+    drafts: useSimulator((state) => state.drafts),
+    page: useSimulator((state) => state.page),
+    isRoleOpen: useSimulator((state) => state.isRoleOpen),
+    isSigning: useSimulator((state) => state.isSigning),
   };
+  const shown = useMemo(() => shownAt(wallet, moment), [wallet, moment]);
+  // The slider is there at once. What happens on the way takes the chain a moment, but whoever
+  // wants to see another page, or a role, does not have to wait for that.
+  const isBehind = wallet.view.slot < wallet.saved.start.slot + moment;
+  const isThere = [...roles, ...APPS].some(({ id }) => String(id) === live.page);
+  const page = isBehind && isThere ? live.page : screen.page;
+  const isOpen = (isBehind ? live.isRoleOpen : screen.isRoleOpen) && page !== null;
+  // Typing shows at once. An approved draft stays until the role it became is on screen, but one
+  // that is gone without a signature was taken back.
+  const drafts = isBehind && !live.isSigning ? live.drafts : [...live.drafts, ...screen.drafts];
+  const role = roles.find((entry) => String(entry.id) === page) ?? null;
+  const app = role === null ? (APPS.find((entry) => entry.id === page)?.id ?? null) : role.app;
+  const hasTime = hasWeeks(wallet.saved);
 
-  const browser = useRef<HTMLElement>(null);
+  const right = useRef<HTMLDivElement>(null);
   const opened = useRef(page);
   useEffect(() => {
     // A reload opens a page too, but nobody asked to see it.
     if (page === opened.current) return;
     opened.current = page;
     if (page === null || !matchMedia(STACKED).matches) return;
-    browser.current?.scrollIntoView({ behavior: "smooth" });
+    const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    right.current?.scrollIntoView({ behavior: isStill ? "auto" : "smooth" });
   }, [page]);
 
-  const drop = ({ over }: DragEndEvent) => {
-    setDragged(null);
-    const card: unknown = over?.data.current?.card;
-    if (dragged === null || typeof card !== "string") return;
-    addPermission(card, dragged.kind);
-    // On a request there is no role yet to open.
-    if (saved.roles.some((entry) => String(entry.id) === card)) openRole(Number(card));
-  };
+  const count = useRef(roles.length);
+  useEffect(() => {
+    if (roles.length === count.current) return;
+    count.current = roles.length;
+    // The button that let somebody in, or took them out, is gone. Whoever uses keys goes on here.
+    const title = document.getElementById("stage-title") ?? right.current?.querySelector("h2");
+    title?.focus({ preventScroll: true });
+  }, [roles.length]);
 
-  const role = saved.roles.find((entry) => String(entry.id) === page);
-  const newApp = APPS.find((entry) => entry.id === page)?.id ?? null;
-  const app = role?.app ?? newApp;
-  // Time is about everyone in the swig, so it also goes on while the page is of another app.
-  const hasTime = saved.roles.length > 1 || role !== undefined;
-  const address = app !== null ? SITES[app].domain : role === undefined ? null : "Your swig";
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={pointerWithin}
-      onDragStart={({ active }) =>
-        setDragged(CATALOG.find((info) => info.kind === active.id) ?? null)
-      }
-      onDragEnd={drop}
-      onDragCancel={() => setDragged(null)}
-    >
-      <main className="home" data-dragging={dragged !== null} style={swigColors(saved.roles)}>
-        <div className="side">
-          <Treasury wallet={wallet} view={view} shown={shown} />
-          <Apps saved={saved} />
-        </div>
-        <div className="stage">
-          <Browser ref={browser} address={address}>
-            <ViewTransition key={page ?? "empty"} default="none" enter="page" exit="page">
-              {role !== undefined ? (
-                <RolePage wallet={wallet} role={role} shown={shown} receipts={landed} />
-              ) : newApp !== null ? (
-                <NewAppPage wallet={wallet} app={newApp} />
+    <main className="home">
+      <Treasury shown={shown} />
+      <Apps saved={wallet.saved} />
+      <div className="right" ref={right}>
+        <div className="content" data-timed={hasTime} aria-busy={isBehind} inert={isOpen}>
+          <ViewTransition key={page ?? "ready"} default="none" enter="page" exit="page">
+            <div className="page">
+              {role !== null ? (
+                <>
+                  {app !== null && <RoleBanner app={app} role={role} drafts={drafts} />}
+                  <Stage wallet={wallet} shown={shown} role={role} />
+                </>
+              ) : app !== null ? (
+                <NewAppPage app={app} drafts={drafts} />
               ) : (
-                <EmptyPage />
+                <ReadyPage />
               )}
-            </ViewTransition>
-          </Browser>
-          {hasTime && <Timeline wallet={wallet} receipts={landed} slot={slot} />}
-          {hasTime && <Transactions saved={saved} receipts={landed} />}
+            </div>
+          </ViewTransition>
+          <div className="card below">
+            {hasTime && <TimeCard shown={shown} />}
+            <Transactions shown={shown} roleId={role?.id ?? null} />
+          </div>
         </div>
-        <FlyingMoney flights={flights} land={land} finish={finish} />
-      </main>
-      <DragOverlay dropAnimation={null}>
-        {dragged !== null && <span className="chip lifted">{dragged.title}</span>}
-      </DragOverlay>
-    </DndContext>
+        {isOpen && <RolePopup wallet={wallet} role={role} app={app} drafts={drafts} />}
+      </div>
+    </main>
   );
 }

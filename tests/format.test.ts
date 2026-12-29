@@ -12,6 +12,9 @@ describe("amounts", () => {
     ["-1", 6, null],
     [".", 6, null],
     ["", 6, null],
+    // The program counts in 64 bits.
+    ["18446744073709.551615", 6, 2n ** 64n - 1n],
+    ["18446744073709.551616", 6, null],
   ])("reads %j with %i decimals", (text, decimals, expected) => {
     expect(parseAmount(text, decimals)).toBe(expected);
   });
@@ -26,7 +29,8 @@ describe("amounts", () => {
 describe("time", () => {
   it("reads slots as time at 200 ms each", () => {
     expect(describeWindow(432_000n)).toBe("day");
-    expect(describeWindow(432_000n * 30n)).toBe("month");
+    expect(describeWindow(432_000n * 7n)).toBe("week");
+    expect(describeWindow(432_000n * 28n)).toBe("month");
     expect(describeWindow(432_000n * 3n)).toBe("3 days");
     expect(describeSlots(18_000n)).toBe("1 h");
     expect(describeSlots(1n)).toBe("1 sec");

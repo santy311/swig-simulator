@@ -25,15 +25,18 @@ after `pnpm build` too, but then "Open in Explorer" does not work.
 
 1. **Choose how you control it**: passkey, social login, Ethereum wallet, Solana wallet or another
    program. That becomes the first role, and it creates the swig.
-2. **See the swig** on the left: its balance and everyone who can use it. Below it are the apps that
-   support Swig.
-3. **Point at an app**: its web page fills the rest of the screen. "Add role" opens a popup with
-   exactly what the role may do, and you take it or leave it. Grow invests every month: scroll to
-   how much, and that is also all it may spend. Arcade will try to take more than its limit. Only in
-   your own app you pick the permissions.
-4. **Press play, or move the slider**: three months go by, one week at a time. Money flies from the
-   swig into each app's limit and on to its page, or bounces back when it does not fit. In week 7
-   Arcade is hacked, and the thief goes for everything. Slide back to look at an earlier week.
+2. **See the swig** on the left: its balance and everyone who can use it. Below it are the apps you can
+   add.
+3. **Point at an app**: its web page opens next to the swig. "Add Shop to my swig" shows a popup with
+   exactly what the role may do, and you approve it or not. Grow invests every month: scroll to how
+   much, and that is also all it may spend. Arcade will try to take more than its limit. Only in your
+   own app you pick the permissions.
+4. **Play 3 months, or move the slider**: they go by one payment at a time. An app wants
+   something, and your swig says yes or no. Its limit is drawn as the payments that fit in it: each one
+   that is allowed uses up its piece, and one that is refused stays outside. Below it, every week shows
+   what each app got, and a red cross when it was refused something. The total at the end has both. A
+   new week or month fills the limit again. In week 7 Arcade is hacked, and the thief goes for
+   everything. Slide back to look at an earlier week.
 5. **Read the transactions** below it, with their signatures. Each one opens to show what changed, and
    the program's log, and has a link to Solana Explorer. What was refused is never sent, so it has no
    signature.
@@ -47,17 +50,20 @@ program instead of a real login or multisig.
 Point at anyone in the swig, yourself included, to see their page. On a touch screen or in a narrow
 window, tap or click instead.
 
-**The example apps** have one fixed role each. Their page has a button for the one thing they do, says
-why when the program would refuse it, and shows the role again with "See role". Only Grow's amount can
-change: scroll to another one on its page, and approve it.
+**The example apps** have one fixed role each. "See role" shows it again, and "Remove" takes it out of
+the swig. An app that does nothing by itself has a button for the one thing it does, and says why when the
+program refuses it. Only Grow's amount can change: scroll to another one on its page, and approve it.
 
-**Your own app**, and you, can change everything:
+**Your own app** has no fixed role, and neither do you:
 
 - **What it may do**: one sentence for each permission. Anything underlined can be changed, including
-  which permission it is. "Add a permission" lists all of them: click one, or drag it onto the role.
-- **What it tries**: any action, every day, week or month, or only when you press "Try it now". You see
-  whether the program would allow it before you send it, with a way out if not: allow it, or skip to
-  the refill.
+  which permission it is. "Add one of the 27 permissions" lists them all, in seven groups: click one, or
+  drag it up to the others.
+- **How it signs**: with one of four kinds of keys, for every transaction or for a session. You choose
+  that for your own app before you approve it, and then it stays.
+- **What if it tries to…?** Pick any action, every day, week or month, or only when you press its button.
+  You see what your swig will say to that before you approve anything, and "Allow it" adds what is
+  missing.
 
 "More apps" has a ready-made role for the less common permissions: staking, holds, sub-accounts,
 sessions, limits on another program, managing roles and recovering a key.
@@ -68,7 +74,8 @@ Secp256r1 and program), each with or without sessions.
 ## Good to know
 
 - **Time is counted in slots.** A day is 432,000 slots, at the current target of 200 ms per slot. The
-  length is `SLOT_MS` in `src/chain/config.ts`. A month is 30 days.
+  length is `SLOT_MS` in `src/chain/config.ts`. A month is four weeks, so every month begins on a
+  Monday.
 - **Limits that only pay one address refill later.** The program counts their window from the first
   payment, not from the start of the month. The slider's tries are spaced so that they fit.
 - **Every visitor has their own chain**, with its own time. It is saved in the browser with your swig,

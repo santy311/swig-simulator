@@ -12,14 +12,17 @@ export function formatAmount(amount: bigint, decimals: number): string {
 }
 
 const DECIMAL = /^\d*\.?\d*$/;
+/** The program counts in 64 bits. */
+const LARGEST = 2n ** 64n - 1n;
 
-/** Null when the text is not a plain amount or has more decimals than the asset. */
+/** Null for anything but a plain amount that the asset can have and the program can count. */
 export function parseAmount(text: string, decimals: number): bigint | null {
   const plain = text.replaceAll(",", "").trim();
   if (plain === "" || plain === "." || !DECIMAL.test(plain)) return null;
   const [whole = "", fraction = ""] = plain.split(".");
   if (fraction.length > decimals) return null;
-  return BigInt(`${whole || "0"}${fraction.padEnd(decimals, "0")}`);
+  const amount = BigInt(`${whole || "0"}${fraction.padEnd(decimals, "0")}`);
+  return amount > LARGEST ? null : amount;
 }
 
 export function decimalsOf(token: Token | null): number {

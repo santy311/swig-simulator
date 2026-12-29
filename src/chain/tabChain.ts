@@ -102,7 +102,15 @@ function toDecimal(amount: bigint, decimals: number): string {
 
 const FAUCET_LAMPORTS = 1_000_000_000_000n;
 
-function store({ lamports, owner, executable, data }: Account): StoredAccount {
+/** Nothing is at an address without lamports. */
+const EMPTY: Account = {
+  lamports: 0n,
+  owner: PublicKey.default,
+  executable: false,
+  data: Buffer.alloc(0),
+};
+
+function pack({ lamports, owner, executable, data }: Account): StoredAccount {
   return {
     lamports: Number(lamports),
     owner: owner.toBase58(),
@@ -112,12 +120,23 @@ function store({ lamports, owner, executable, data }: Account): StoredAccount {
   };
 }
 
+function unpack({ lamports, owner, executable, data }: StoredAccount): Account {
+  return {
+    lamports: BigInt(lamports),
+    owner: new PublicKey(owner),
+    executable,
+    data: Buffer.from(data, "base64"),
+  };
+}
+
 /**
  * A chain that lives in this browser tab. It answers the RPC calls this app makes, and the few of
  * surfpool's that move time and money, so the app can use either.
  */
 export class TabChain {
   private readonly runtime: Runtime;
+  /** The accounts it was opened with. */
+  private readonly originals: Readonly<Record<string, StoredAccount>>;
   private readonly faucet = Keypair.generate();
   private readonly landed = new Map<string, LandedTransaction>();
   private readonly changed = new Set<string>();
@@ -125,10 +144,11 @@ export class TabChain {
   private slot: bigint;
   private readonly firstTime = Math.floor(Date.now() / 1000);
 
-  private constructor(runtime: Runtime, firstSlot: bigint) {
+  private constructor(runtime: Runtime, originals: Readonly<Record<string, StoredAccount>>) {
     this.runtime = runtime;
-    this.firstSlot = firstSlot;
-    this.slot = firstSlot;
+    this.originals = originals;
+    this.firstSlot = firstSlotFor(originals);
+    this.slot = this.firstSlot;
   }
 
   static async open(
@@ -136,7 +156,7 @@ export class TabChain {
     accounts: Readonly<Record<string, StoredAccount>>,
   ): Promise<TabChain> {
     const { exports } = await WebAssembly.instantiate(module);
-    const chain = new TabChain(exports as unknown as Runtime, firstSlotFor(accounts));
+    const chain = new TabChain(exports as unknown as Runtime, accounts);
     chain.moveTo(chain.firstSlot);
     chain.load(accounts);
     chain.setLamports(chain.faucet.publicKey, FAUCET_LAMPORTS);
@@ -148,12 +168,18 @@ export class TabChain {
     const accounts: Record<string, StoredAccount> = {};
     for (const address of this.changed) {
       const account = this.read(new PublicKey(address));
-      if (account !== null) accounts[address] = store(account);
+      if (account !== null) accounts[address] = pack(account);
     }
     return { slot: this.slot, accounts };
   }
 
+  /** Goes to a state from before or after. What changed since the chain was opened is undone. */
   restore({ slot, accounts }: ChainState): void {
+    for (const address of this.changed) {
+      const original = this.originals[address];
+      this.write(new PublicKey(address), original === undefined ? EMPTY : unpack(original));
+    }
+    this.changed.clear();
     this.load(accounts);
     this.moveTo(slot);
   }
@@ -162,13 +188,7 @@ export class TabChain {
     // A program's own account only points at its code, so the code has to be there first.
     for (const isExecutable of [false, true]) {
       for (const [address, stored] of Object.entries(accounts)) {
-        if (stored.executable !== isExecutable) continue;
-        this.write(new PublicKey(address), {
-          lamports: BigInt(stored.lamports),
-          owner: new PublicKey(stored.owner),
-          executable: stored.executable,
-          data: Buffer.from(stored.data, "base64"),
-        });
+        if (stored.executable === isExecutable) this.write(new PublicKey(address), unpack(stored));
       }
     }
   }
@@ -249,13 +269,7 @@ export class TabChain {
   }
 
   private setLamports(address: PublicKey, lamports: bigint): void {
-    const account = this.read(address);
-    this.write(
-      address,
-      account === null
-        ? { lamports, owner: PublicKey.default, executable: false, data: Buffer.alloc(0) }
-        : { ...account, lamports },
-    );
+    this.write(address, { ...(this.read(address) ?? EMPTY), lamports });
   }
 
   /** The token program lays out the account, so that every extension of the mint is respected. */
@@ -349,7 +363,10 @@ export class TabChain {
       },
     });
     for (const [index, key] of message.staticAccountKeys.entries()) {
-      if (message.isAccountWritable(index)) this.changed.add(key.toBase58());
+      // The faucet is this tab's own, and never runs dry.
+      if (message.isAccountWritable(index) && !key.equals(this.faucet.publicKey)) {
+        this.changed.add(key.toBase58());
+      }
     }
     // The next one lands in the next slot, and names a new blockhash.
     this.moveTo(this.slot + 1n);
@@ -375,13 +392,16 @@ export class TabChain {
     return Buffer.from(new Uint8Array(this.runtime.memory.buffer).slice(start, end));
   }
 
+  /** Null when there is nothing, which is also what a closed account is. */
   private read(address: PublicKey): Account | null {
     this.withInput(address.toBytes(), (pointer) => this.runtime.get_account(pointer));
     const bytes = this.lastAnswer();
     if (bytes.length === 0) return null;
+    const lamports = bytes.readBigUInt64LE(64);
+    if (lamports === 0n) return null;
     return {
       owner: new PublicKey(bytes.subarray(32, 64)),
-      lamports: bytes.readBigUInt64LE(64),
+      lamports,
       executable: bytes[72] === 1,
       data: bytes.subarray(ACCOUNT_HEADER),
     };
@@ -404,9 +424,8 @@ export class TabChain {
 
   private describe(address: PublicKey) {
     const account = this.read(address);
-    // A closed account is one without lamports.
-    if (account === null || account.lamports === 0n) return null;
-    const stored = store(account);
+    if (account === null) return null;
+    const stored = pack(account);
     return { ...stored, data: [stored.data, "base64"] };
   }
 

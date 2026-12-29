@@ -53,6 +53,7 @@ import {
   type BuiltInstructions,
   closeSubAccount,
   createSubAccount,
+  removeAuthority,
   replaceAuthority,
   setRentClaimer,
   signWithSubAccount,
@@ -137,6 +138,9 @@ export interface ActionContext {
 
 /** Thrown before anything reaches the chain, with a message meant for the person. */
 export class ActionError extends Error {}
+
+/** The SDK signs for a new or a changed role with the role's own key, never with its session's. */
+const NEEDS_OWN_KEY = "In the simulator, a role with sessions cannot approve this.";
 
 function pickProof(context: ActionContext, isSessionBased: boolean, action: Action): Proof {
   // A session role signs with its temporary key for everything except starting a session.
@@ -302,6 +306,7 @@ export async function buildAction(
       );
 
     case "addRole": {
+      if (role.isSessionBased()) throw new ActionError(NEEDS_OWN_KEY);
       // Called on the authority directly: the SDK helper would add "any program" to the list.
       const options = optionsFor(sponsor);
       return built(
@@ -323,6 +328,7 @@ export async function buildAction(
     }
 
     case "updateRole":
+      if (role.isSessionBased()) throw new ActionError(NEEDS_OWN_KEY);
       return built(
         await getUpdateAuthorityInstructions(
           swig,
@@ -334,9 +340,11 @@ export async function buildAction(
       );
 
     case "removeRole":
-      return built(
-        await getRemoveAuthorityInstructions(swig, roleId, action.roleId, optionsFor(sponsor)),
-      );
+      return role.isSessionBased()
+        ? removeAuthority(actor, config, sponsor, action.roleId)
+        : built(
+            await getRemoveAuthorityInstructions(swig, roleId, action.roleId, optionsFor(sponsor)),
+          );
 
     case "replaceKey": {
       const target = swig.findRoleById(action.roleId);

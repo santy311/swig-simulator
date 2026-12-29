@@ -1,9 +1,12 @@
+import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CATALOG } from "../src/app/catalog.ts";
-import { nextForm } from "../src/app/composer.ts";
+import { EMPTY_FORM, isAddress, nextForm, typedAmount } from "../src/app/composer.ts";
 import type { AppId } from "../src/app/examples.ts";
-import { skipAhead, tryNow } from "../src/app/guide.ts";
+import { changeHabit, removeRole, skipAhead, tryNow } from "../src/app/guide.ts";
 import { fromSpendLimit, toSpendLimit } from "../src/app/limits.ts";
+import { addMoney } from "../src/app/money.ts";
+import { tokenAccountOwner } from "../src/app/names.ts";
 import {
   addPermission,
   askToJoin,
@@ -13,31 +16,36 @@ import {
   openApp,
   openRole,
   pickInvestment,
-  removeRole,
+  rememberRecipient,
   saveDraft,
-  withNewcomer,
+  setManager,
+  withDraft,
 } from "../src/app/roles.ts";
 import { describeRight } from "../src/app/sentences.ts";
 import { SITES } from "../src/app/sites.ts";
-import { addMoney, connect, createSwig, moveClock, useSimulator } from "../src/app/store.ts";
+import { connect, createSwig, moveClock, useSimulator } from "../src/app/store.ts";
 import { USDC } from "../src/app/tokens.ts";
 import { SLOTS_PER_MONTH, SLOTS_PER_UNIT } from "../src/chain/duration.ts";
 import { createKey } from "../src/swig/keys.ts";
-import type { PermissionKind } from "../src/swig/permissions.ts";
+import type { Permission, PermissionKind } from "../src/swig/permissions.ts";
+import { tokenAccountOf } from "../src/swig/wallet.ts";
 import {
   allow,
   ask,
+  DOLLAR,
   EXAMPLES,
+  emptyRequest,
   latest,
   letIn,
   reasonOf,
+  shown,
+  slideToStop,
   start,
   useFakeStorage,
   wallet,
 } from "./simulator.ts";
 
 const SOL = 1_000_000_000n;
-const DOLLAR = 1_000_000n;
 
 useFakeStorage();
 
@@ -66,31 +74,31 @@ describe("examples", () => {
     );
   });
 
-  const TRUSTED = "Call the System, Token and Stake programs";
+  const BASIC = "Call the basic programs";
   it.each<[AppId, readonly string[]]>([
-    ["grow", ["Spend up to 100 USDC a month", TRUSTED]],
-    ["arcade", ["Spend up to 50 USDC a month", TRUSTED]],
-    ["agent", ["Spend up to 1 SOL a day", "Spend up to 50 USDC a day", TRUSTED]],
-    ["shop", ["Send up to 30 USDC a week, only to Shop", TRUSTED]],
-    ["phone", ["Spend up to 2 SOL a day", TRUSTED]],
-    ["staker", ["Spend up to 5 SOL a month", "Stake up to 5 SOL a month", TRUSTED]],
-    ["desk", ["Put money on hold for up to 7 days", "Spend up to 95 SOL in total", TRUSTED]],
+    ["grow", ["Spend up to 100 USDC a month", BASIC]],
+    ["arcade", ["Spend up to 50 USDC a month", BASIC]],
+    ["agent", ["Spend up to 1 SOL a day", "Spend up to 50 USDC a day", BASIC]],
+    ["shop", ["Send up to 30 USDC a week, only to Shop", BASIC]],
+    ["phone", ["Spend up to 2 SOL a day", BASIC]],
+    ["staker", ["Spend up to 5 SOL a month", "Stake up to 5 SOL a month", BASIC]],
+    ["desk", ["Put money on hold for up to 7 days", "Spend up to 95 SOL in total", BASIC]],
     ["trader", ["Open its own sub-accounts"]],
-    ["keeper", ["Draw up to 1 SOL a month from the vault", TRUSTED]],
+    ["keeper", ["Draw up to 1 SOL a month from the vault", BASIC]],
     ["accountant", ["Do anything, except manage roles"]],
     ["admin", ["Add, change and remove roles"]],
     ["recovery", ["Replace your key"]],
   ])("the popup of %s says exactly what it may do", async (id, expected) => {
     await start();
     const draft = await askToJoin(id);
-    const { saved } = withNewcomer(wallet(), draft);
+    const { saved } = withDraft(wallet(), draft);
     expect(draft.permissions.map(({ permission }) => describeRight(saved, permission))).toEqual(
       expected,
     );
   });
 
   it("their pages name the amounts they really take", () => {
-    const nowhere = { own: "", ownUsdc: "", vault: "", otherRoleId: 0 };
+    const nowhere = { own: "", ownUsdc: "", vault: "" };
     for (const { id, form } of EXAMPLES) {
       const [named] = SITES[id].pitch.match(/[\d.]+ (SOL|USDC)/) ?? [];
       const { amount, asset } = form(nowhere);
@@ -112,9 +120,90 @@ describe("examples", () => {
     expect(latest()).toMatchObject({ roleId: lost, outcome: { kind: "allowed" } });
   });
 
+  it.each(["solana", "ethereum", "passkey", "program"] as const)(
+    "a manager who signs with sessions, and with a %s key, can take somebody out",
+    async (kind) => {
+      await start("shop");
+      const change = { every: null, key: createKey(kind), sessionSlots: SLOTS_PER_UNIT.days };
+      const manager = await letIn("own", change, [{ kind: "manageAuthority" }]);
+      // Taking somebody out takes back what was played, and with it the session.
+      changeHabit(1, { every: "day" });
+      await slideToStop(1);
+      await ask(manager, { kind: "removeRole", targetRoleId: 1 });
+      await tryNow(manager);
+      expect(latest().sentence).toMatch(/^start a session/);
+      await tryNow(manager);
+      expect(latest()).toMatchObject({ sentence: "remove Shop", outcome: { kind: "allowed" } });
+      expect(wallet().saved.roles.map((role) => role.name)).toEqual(["Owner", "My app"]);
+
+      useSimulator.setState({ managerId: manager });
+
+      const { id } = await askToJoin("grow");
+      await saveDraft(id);
+      expect(useSimulator.getState().problem).toBe(
+        "In the simulator, a role with sessions cannot approve this.",
+      );
+      expect(wallet().saved.roles).toHaveLength(2);
+      useSimulator.setState({ managerId: 0 });
+    },
+  );
+
+  it("a manager can take somebody out, also when all it does is start sessions", async () => {
+    await start("shop");
+    const change = { every: null, key: createKey("solana"), sessionSlots: SLOTS_PER_UNIT.days };
+    const manager = await letIn("own", change, [{ kind: "manageAuthority" }]);
+    await ask(manager, { kind: "startSession" });
+    changeHabit(1, { every: "day" });
+    await slideToStop(1);
+    useSimulator.setState({ managerId: manager });
+    await removeRole(1);
+    expect(useSimulator.getState().problem).toBeNull();
+    expect(wallet().saved.roles.map((role) => role.name)).toEqual(["Owner", "My app"]);
+    useSimulator.setState({ managerId: 0 });
+  });
+
   it("a recovery key can also save an owner who lost theirs", async () => {
     await start("recovery");
     expect(reasonOf(await ask(1))).toBe("allowed");
+  });
+});
+
+describe("what somebody types", () => {
+  it("is an address when it is as long as one", async () => {
+    const address = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+    expect([address.slice(0, -3), `${address}1`, "Bob", ""].some(isAddress)).toBe(false);
+    // One letter less is an address too, but of somebody else.
+    expect([address, address.slice(0, -1)].every(isAddress)).toBe(true);
+    await start();
+    const app = await letIn("own", { every: null });
+    // It is read all the time, also while only half of it is there.
+    expect(reasonOf(await ask(app, { recipient: address.slice(0, -3) }))).toBe(
+      "Pick a recipient, or paste an address.",
+    );
+    expect(shown().left[app]).toBe(100n * DOLLAR);
+    expect(reasonOf(await ask(app, { recipient: address }))).toBe("allowed");
+  });
+
+  it("stays the address that was pasted, when a limit only keeps its token account", async () => {
+    await start("shop");
+    const asking = await askToJoin("own");
+    const address = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+    const bob = wallet().saved.contacts[0]?.address ?? "";
+    // Nobody gets a second name, not even the app that is only asking.
+    for (const recipient of [address, address, bob, asking.address ?? ""]) {
+      rememberRecipient(withDraft(wallet(), asking), recipient);
+    }
+    const { contacts } = wallet().saved;
+    expect(contacts.map(({ name }) => name)).toEqual(["Bob", "Shop", "7xKX…gAsU"]);
+    const destination = tokenAccountOf(new PublicKey(address), USDC).toBase58();
+    expect(tokenAccountOwner(contacts, USDC, destination)?.address).toBe(address);
+  });
+
+  it("can be more than the swig has, and then the answer names all it has", async () => {
+    await start();
+    expect(await ask(0, { asset: null, amount: "200" })).toMatchObject({
+      explanation: { brief: "Your swig only has 100 SOL." },
+    });
   });
 });
 
@@ -124,9 +213,9 @@ describe("permissions", () => {
     // Four of them are about a sub-account that has to exist.
     await start("trader");
     for (const info of CATALOG) {
-      const draft = await askToJoin("own");
-      await addPermission(draft.id, info.kind);
-      await saveDraft(draft.id);
+      const id = await emptyRequest();
+      await addPermission(id, info.kind);
+      await saveDraft(id);
       expect(latest().outcome, info.title).toMatchObject({ kind: "allowed" });
       expect(wallet().view.roles.at(-1)?.permissions[0]?.permission.kind).toBe(info.kind);
     }
@@ -151,7 +240,7 @@ describe("permissions", () => {
 
   it("switch to another one of the group in place", async () => {
     await start();
-    const { id } = await askToJoin("own");
+    const id = await emptyRequest();
     await addPermission(id, "programCurated");
     await addPermission(id, "solRecurring");
     await changeKind(id, draftOf(id)?.permissions[0]?.id ?? "", "programAll");
@@ -164,7 +253,7 @@ describe("permissions", () => {
   it("switching the words of a limit switches its type and back", async () => {
     await start();
     for (const info of CATALOG) {
-      const { id } = await askToJoin("own");
+      const id = await emptyRequest();
       await addPermission(id, info.kind);
       const permission = draftOf(id)?.permissions[0]?.permission;
       if (permission === undefined) throw new Error("No permission");
@@ -189,7 +278,7 @@ describe("explanations", () => {
     expect(answer.explanation.reason).toMatch(
       /^Only 0\.4 SOL is left of 1 SOL every day\. It refills in .+\.$/,
     );
-    expect(answer.explanation.brief).toBe("only 0.4 SOL left.");
+    expect(answer.explanation.brief).toBe("Only 0.4 left of the 1 SOL you allow a day.");
     await skipAhead(answer.explanation.wait ?? 0n);
     expect(reasonOf(await ask(1))).toBe("allowed");
   });
@@ -197,11 +286,20 @@ describe("explanations", () => {
   it("tells an empty wallet from a used-up limit", async () => {
     await start();
     expect(reasonOf(await ask(0, { asset: null, amount: "1000" }))).toMatch(
-      /^The wallet can only spend 99\.\d+ SOL\./,
+      /^Your swig can only spend 99\.\d+ SOL\./,
     );
     expect(reasonOf(await ask(0, { asset: USDC.mint, amount: "6000" }))).toBe(
-      "The wallet only holds 5,000 USDC.",
+      "Your swig only holds 5,000 USDC.",
     );
+    await ask(0, { amount: "5000" });
+    await tryNow(0);
+    expect(reasonOf(await ask(0, { amount: "1" }))).toBe("Your swig has no USDC left.");
+  });
+
+  it("says that an account with money in it cannot be closed", async () => {
+    await start();
+    const form = { kind: "closeTokenAccount", asset: USDC.mint } as const;
+    expect(reasonOf(await ask(0, form))).toBe("The account still holds 5,000 USDC.");
   });
 
   it("names the missing permission, and adding the fix makes it work", async () => {
@@ -226,14 +324,14 @@ describe("explanations", () => {
     expect(await ask(1, { amount: "2" })).toMatchObject({
       explanation: {
         reason: "The limit is 1 SOL every day.",
-        brief: "the limit is 1 SOL.",
+        brief: "Its limit is 1 SOL a day.",
         wait: null,
       },
     });
     await ask(1, { amount: "0.6" });
     await tryNow(1);
     expect(await ask(1, { amount: "2" })).toMatchObject({
-      explanation: { brief: "only 0.4 SOL left.", wait: null },
+      explanation: { brief: "Only 0.4 left of the 1 SOL you allow a day.", wait: null },
     });
   });
 
@@ -242,6 +340,15 @@ describe("explanations", () => {
     await letIn("own", { every: null }, [{ kind: "solLimit", amount: SOL }]);
     const answer = await ask(1, { asset: null, amount: "0.1" });
     expect(reasonOf(answer)).toMatch(/has a budget but may not call any program/);
+  });
+
+  it.each<Permission>([
+    { kind: "programCurated" },
+    { kind: "program", programId: SystemProgram.programId.toBase58() },
+  ])("says which program somebody may not call, whatever else they may: $kind", async (granted) => {
+    await start();
+    await letIn("own", { every: null }, [granted]);
+    expect(reasonOf(await ask(1, { kind: "memo" }))).toBe("My app may not call the Memo program.");
   });
 
   it("names the allowed recipient", async () => {
@@ -306,7 +413,7 @@ describe("explanations", () => {
     await skipAhead(answer.explanation.wait ?? 0n);
     expect(reasonOf(await ask(0))).toBe("allowed");
     expect(reasonOf(await ask(0, { kind: "lock", amount: "1" }))).toMatch(
-      /^Owner may not place holds\./,
+      /^You may not place holds\./,
     );
   });
 
@@ -361,19 +468,39 @@ describe("working on a swig", () => {
     await addPermission("1", "solRecurring");
     const id = editOf(1)?.id ?? "";
     await saveDraft(id);
-    expect(editOf(1)?.refusal).toBe("The same permission is in the list twice.");
+    expect(editOf(1)?.refusal).toBe(
+      "The same permission is in the list twice. Remove one of them.",
+    );
     changePermissions("1", (rows) => rows.slice(0, -1));
     expect(editOf(1)?.refusal).toBeNull();
     await saveDraft(id);
     expect(useSimulator.getState().drafts).toEqual([]);
   });
 
-  it("keeps a request open when whoever signs may not let anyone in", async () => {
-    useSimulator.setState({ managerId: 1 });
-    const { id } = await askToJoin("grow");
+  it("keeps a request open when the program refuses it", async () => {
+    const id = await emptyRequest();
     await saveDraft(id);
-    expect(draftOf(id)?.refusal).toBe("This role may not manage roles.");
+    expect(draftOf(id)?.refusal).toBe("A role needs at least one permission.");
     expect(wallet().saved.roles).toHaveLength(2);
+  });
+
+  it("forgets why it was refused when somebody else is to approve", async () => {
+    await letIn("admin");
+    const id = await emptyRequest();
+    await saveDraft(id);
+    setManager(2);
+    expect(draftOf(id)?.refusal).toBeNull();
+    expect(useSimulator.getState().managerId).toBe(2);
+  });
+
+  it("only lets a manager sign, whoever was picked before", async () => {
+    useSimulator.setState({ managerId: 1 });
+    await letIn("grow");
+    expect(latest()).toMatchObject({ roleId: 0, sentence: "add Grow" });
+    await letIn("admin");
+    useSimulator.setState({ managerId: 3 });
+    await letIn("arcade");
+    expect(latest()).toMatchObject({ roleId: 3, sentence: "add Arcade" });
   });
 
   it("names do not repeat", async () => {
@@ -396,6 +523,23 @@ describe("working on a swig", () => {
     expect(page()).toBe("grow");
     expect(await letIn("grow")).toBe(2);
     expect([page(), useSimulator.getState().drafts]).toEqual(["2", []]);
+  });
+
+  it("does not open somebody who is gone", async () => {
+    await removeRole(1);
+    const { page } = useSimulator.getState();
+    openRole(1);
+    expect(useSimulator.getState().page).toBe(page);
+  });
+
+  it("only takes amounts that the asset can have", () => {
+    const { saved } = wallet();
+    const mint = saved.tokens.find((token) => token.symbol === "USDC")?.mint ?? null;
+    const typed = (amount: string, asset: string | null) =>
+      typedAmount(saved, { ...EMPTY_FORM, kind: "send", amount, asset });
+    expect(typed("abc", mint)).toBeNull();
+    expect(typed("1.5", mint)).toBe(1_500_000n);
+    expect([typed("0.0000001", mint), typed("0.0000001", null)]).toEqual([null, 100n]);
   });
 
   it("only asks once per app, and drops the request when another page opens", async () => {
@@ -451,8 +595,7 @@ describe("working on a swig", () => {
 
   it("keeps what was changed in the request of your own app", async () => {
     openApp("own");
-    const { id } = await askToJoin("own");
-    await addPermission(id, "stakeAll");
+    await addPermission(await emptyRequest(), "stakeAll");
     openApp("arcade");
     openApp("own");
     expect((await askToJoin("own")).permissions).toHaveLength(1);

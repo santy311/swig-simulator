@@ -1,7 +1,30 @@
+import { Check, ChevronRight, ShoppingBag, Wallet, X } from "lucide-react";
 import { startTransition, useState, ViewTransition } from "react";
 import { createSwig } from "../app/store.ts";
 import { CONTROLS, type Control } from "../app/story.ts";
-import { ControlTile } from "./Tile.tsx";
+import { takeFocus } from "./focus.ts";
+import { appColor } from "./roleColor.ts";
+import { GlidingControlTile } from "./Tile.tsx";
+
+/** An app takes one payment after the other, until one would go over its limit. */
+function Picture() {
+  return (
+    <div className="picture" style={appColor("shop", null)} aria-hidden>
+      <span className="tile">
+        <Wallet />
+      </span>
+      <span className="picture-payments">
+        <Check />
+        <Check />
+        <Check />
+        <X />
+      </span>
+      <span className="tile" data-colored>
+        <ShoppingBag />
+      </span>
+    </div>
+  );
+}
 
 interface ConfirmProps {
   readonly control: Control;
@@ -10,22 +33,23 @@ interface ConfirmProps {
 
 function Confirm({ control, onBack }: ConfirmProps) {
   const [isSigning, setSigning] = useState(false);
+  const { id, noun } = control;
   return (
     <main className="step">
-      {isSigning ? (
-        <ControlTile id={control.id} isBig onSigned={() => createSwig(control.id)} />
-      ) : (
-        <ControlTile id={control.id} isBig />
-      )}
-      <h1>This is your first role</h1>
-      <p className="soft">
-        With {control.yours} you create the swig, your treasury on Solana, and you can do everything
-        in it. Everyone after you gets only what you allow.
-      </p>
+      <GlidingControlTile
+        id={id}
+        isBig
+        {...(isSigning ? { onSigned: () => createSwig(id) } : {})}
+      />
+      <h1 ref={takeFocus} tabIndex={-1}>
+        Create your swig with your {noun}
+      </h1>
+      <p>Your {noun} becomes the first role in your swig. It may do everything.</p>
+      <p>Every app you add gets a role too, with only what you allow.</p>
       <div className="step-buttons">
         <button
           type="button"
-          className="button primary"
+          className="button primary large"
           disabled={isSigning}
           onClick={() => setSigning(true)}
         >
@@ -35,7 +59,7 @@ function Confirm({ control, onBack }: ConfirmProps) {
           Back
         </button>
       </div>
-      <p className="small soft">Simulated: no real device or account is asked.</p>
+      <p className="small soft">Only a simulation: your real {noun} is not used.</p>
     </main>
   );
 }
@@ -54,17 +78,21 @@ export function Welcome({ note }: { readonly note: string | null }) {
   return (
     <ViewTransition key="choose">
       <main className="step">
-        <h1>How do you want to control your swig?</h1>
+        <Picture />
+        <h1>A swig is a wallet that apps can use, but only up to limits you allow.</h1>
         {note !== null && <p className="soft">{note}</p>}
+        <div className="question">
+          <h2>How do you want to control yours?</h2>
+          <p className="soft">Not sure? Take the passkey.</p>
+        </div>
         <ul className="options">
           {CONTROLS.map((control) => (
             <li key={control.id}>
               <button type="button" onClick={() => go(control)}>
-                <ControlTile id={control.id} />
-                <span>
-                  <strong>{control.title}</strong>
-                  <span className="soft">{control.example}</span>
-                </span>
+                <GlidingControlTile id={control.id} />
+                <strong>{control.title}</strong>
+                <span className="soft">{control.example}</span>
+                <ChevronRight size={18} aria-hidden />
               </button>
             </li>
           ))}

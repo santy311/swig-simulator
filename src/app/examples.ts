@@ -2,6 +2,7 @@ import { SLOTS_PER_MONTH, SLOTS_PER_UNIT } from "../chain/duration.ts";
 import type { KeyKind } from "../swig/keys.ts";
 import type { Permission } from "../swig/permissions.ts";
 import type { TryForm } from "./composer.ts";
+import { OWNER } from "./names.ts";
 import type { Habit } from "./saved.ts";
 import { USDC } from "./tokens.ts";
 
@@ -27,8 +28,6 @@ export interface ExampleAddresses {
   /** Its USDC account. */
   readonly ownUsdc: string;
   readonly vault: string;
-  /** Somebody who can already use the swig, or the owner. */
-  readonly otherRoleId: number;
 }
 
 /** Somebody who asks for a role: what they ask for, and what they will then try to do. */
@@ -64,7 +63,7 @@ const USUAL = {
 } as const;
 
 /** A limit says how much. Without this one a role could not call the token program at all. */
-const TRUSTED_PROGRAMS: Permission = { kind: "programCurated" };
+const BASIC_PROGRAMS: Permission = { kind: "programCurated" };
 
 function usdcEvery(window: bigint, dollars: bigint): Permission {
   return { kind: "tokenRecurring", mint: USDC.mint, amount: dollars * DOLLAR, window };
@@ -72,47 +71,12 @@ function usdcEvery(window: bigint, dollars: bigint): Permission {
 
 /** What Grow can invest every month, in USDC. */
 export const INVESTMENTS: readonly number[] = [
-  10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1_000,
+  1_000, 750, 500, 400, 300, 250, 200, 150, 100, 75, 50, 25, 10,
 ];
 /** Until another one is picked. */
 export const FIRST_INVESTMENT = 100;
 
 export const APPS: readonly AppExample[] = [
-  {
-    ...USUAL,
-    id: "grow",
-    name: "Grow",
-    about: "Invests for you every month",
-    takes: "invest",
-    permissions: () => [usdcEvery(SLOTS_PER_MONTH, BigInt(FIRST_INVESTMENT)), TRUSTED_PROGRAMS],
-    form: () => ({ asset: USDC.mint, amount: String(FIRST_INVESTMENT) }),
-    every: "month",
-    isFirst: true,
-  },
-  {
-    ...USUAL,
-    id: "arcade",
-    name: "Arcade",
-    about: "Tries to take too much",
-    takes: "charge",
-    permissions: () => [usdcEvery(SLOTS_PER_MONTH, 50n), TRUSTED_PROGRAMS],
-    form: () => ({ asset: USDC.mint, amount: "20" }),
-    isFirst: true,
-  },
-  {
-    ...USUAL,
-    id: "agent",
-    name: "Agent",
-    about: "An AI with a small daily budget",
-    takes: "spend",
-    permissions: () => [
-      { kind: "solRecurring", amount: SOL, window: DAY },
-      usdcEvery(DAY, 50n),
-      TRUSTED_PROGRAMS,
-    ],
-    form: () => ({ asset: null, amount: "0.6" }),
-    isFirst: true,
-  },
   {
     ...USUAL,
     id: "shop",
@@ -127,7 +91,7 @@ export const APPS: readonly AppExample[] = [
         amount: 30n * DOLLAR,
         window: WEEK,
       },
-      TRUSTED_PROGRAMS,
+      BASIC_PROGRAMS,
     ],
     // Seven coffees are 35 USDC, so the last one of each week does not fit.
     form: () => ({ asset: USDC.mint, amount: "5" }),
@@ -136,12 +100,47 @@ export const APPS: readonly AppExample[] = [
   },
   {
     ...USUAL,
+    id: "grow",
+    name: "Grow",
+    about: "Invests for you every month",
+    takes: "invest",
+    permissions: () => [usdcEvery(SLOTS_PER_MONTH, BigInt(FIRST_INVESTMENT)), BASIC_PROGRAMS],
+    form: () => ({ asset: USDC.mint, amount: String(FIRST_INVESTMENT) }),
+    every: "month",
+    isFirst: true,
+  },
+  {
+    ...USUAL,
+    id: "arcade",
+    name: "Arcade",
+    about: "A game that tries to take too much",
+    takes: "charge",
+    permissions: () => [usdcEvery(SLOTS_PER_MONTH, 50n), BASIC_PROGRAMS],
+    form: () => ({ asset: USDC.mint, amount: "20" }),
+    isFirst: true,
+  },
+  {
+    ...USUAL,
+    id: "agent",
+    name: "Agent",
+    about: "An AI with a small daily limit",
+    takes: "spend",
+    permissions: () => [
+      { kind: "solRecurring", amount: SOL, window: DAY },
+      usdcEvery(DAY, 50n),
+      BASIC_PROGRAMS,
+    ],
+    form: () => ({ asset: null, amount: "0.6" }),
+    isFirst: true,
+  },
+  {
+    ...USUAL,
     id: "phone",
     name: "Phone",
     about: "Approve once, pay for an hour",
     keyKind: "passkey",
-    sessionSlots: 24n * HOUR,
-    permissions: () => [{ kind: "solRecurring", amount: 2n * SOL, window: DAY }, TRUSTED_PROGRAMS],
+    sessionSlots: HOUR,
+    permissions: () => [{ kind: "solRecurring", amount: 2n * SOL, window: DAY }, BASIC_PROGRAMS],
     form: () => ({ asset: null, amount: "0.5", recipient: "Bob" }),
     every: null,
   },
@@ -154,7 +153,7 @@ export const APPS: readonly AppExample[] = [
       // A stake is paid from the SOL allowance, and counts against the staking one too.
       { kind: "solRecurring", amount: 5n * SOL, window: SLOTS_PER_MONTH },
       { kind: "stakeRecurring", amount: 5n * SOL, window: SLOTS_PER_MONTH },
-      TRUSTED_PROGRAMS,
+      BASIC_PROGRAMS,
     ],
     form: () => ({ kind: "stake", amount: "2" }),
   },
@@ -166,7 +165,7 @@ export const APPS: readonly AppExample[] = [
     permissions: () => [
       { kind: "manageLocks", maxSlots: 7n * DAY },
       { kind: "solLimit", amount: 95n * SOL },
-      TRUSTED_PROGRAMS,
+      BASIC_PROGRAMS,
     ],
     form: () => ({ kind: "lock", asset: null, amount: "30", duration: 3n * DAY }),
   },
@@ -174,7 +173,7 @@ export const APPS: readonly AppExample[] = [
     ...USUAL,
     id: "trader",
     name: "Trader",
-    about: "Works from a sub-account with 10 SOL",
+    about: "Trades with 10 SOL of its own",
     permissions: () => [{ kind: "subAccountV2Create" }],
     form: () => ({ kind: "sendFromSubAccount", amount: "3" }),
     hasSubAccount: true,
@@ -192,7 +191,7 @@ export const APPS: readonly AppExample[] = [
         balance: { kind: "sol" },
         limit: { kind: "recurring", amount: SOL, window: SLOTS_PER_MONTH },
       },
-      TRUSTED_PROGRAMS,
+      BASIC_PROGRAMS,
     ],
     form: () => ({ kind: "drawFromVault", amount: "0.4" }),
   },
@@ -220,16 +219,17 @@ export const APPS: readonly AppExample[] = [
     id: "recovery",
     name: "Recovery key",
     about: "Can only replace a lost key",
-    permissions: ({ otherRoleId }) => [{ kind: "replaceAuthority", roleId: otherRoleId }],
-    form: ({ otherRoleId }) => ({ kind: "replaceKey", targetRoleId: otherRoleId }),
+    permissions: () => [{ kind: "replaceAuthority", roleId: OWNER }],
+    form: () => ({ kind: "replaceKey", targetRoleId: OWNER }),
     every: null,
   },
   {
     ...USUAL,
     id: "own",
     name: "My app",
-    about: "Pick from all 27 permissions",
-    permissions: () => [],
+    about: "For developers: all 27 permissions",
+    // Something to start from that works, and that shows what a limit is.
+    permissions: () => [usdcEvery(WEEK, 100n), BASIC_PROGRAMS],
     form: () => ({ asset: USDC.mint, amount: "60" }),
     isFirst: true,
   },

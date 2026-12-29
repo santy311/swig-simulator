@@ -1,10 +1,12 @@
 import { ChevronDown, Lock, Plus } from "lucide-react";
 import { formatAsset, shorten } from "../app/format.ts";
+import { addMoney, addToken, openVault } from "../app/money.ts";
 import { addressName, roleName, subAccountName, tokenOf } from "../app/names.ts";
-import { addMoney, addToken, type OpenWallet, openVault, useSimulator } from "../app/store.ts";
+import type { Shown } from "../app/story.ts";
 import { MORE_TOKENS, USDC } from "../app/tokens.ts";
 import { describeSlots } from "../chain/duration.ts";
 import type { Token, WalletView } from "../swig/wallet.ts";
+import { useBusy } from "./settled.ts";
 
 const TEN_SOL = 10_000_000_000n;
 
@@ -16,7 +18,7 @@ const STAKE_WORDS = {
 } as const;
 
 function AddToken({ held }: { readonly held: readonly Token[] }) {
-  const isBusy = useSimulator((state) => state.busy !== null);
+  const isBusy = useBusy();
   const rest = MORE_TOKENS.filter((token) => !held.some(({ mint }) => mint === token.mint));
   if (rest.length === 0) return null;
   return (
@@ -46,7 +48,7 @@ interface BalanceProps {
 }
 
 function Balance({ name, text, onAdd }: BalanceProps) {
-  const isBusy = useSimulator((state) => state.busy !== null);
+  const isBusy = useBusy();
   return (
     <li>
       <span>{name}</span>
@@ -66,8 +68,11 @@ function Balance({ name, text, onAdd }: BalanceProps) {
   );
 }
 
+/** Commas only: with an "and", the line gets a second row as soon as a sub-account has money. */
+const LIST = new Intl.ListFormat("en", { type: "unit", style: "short" });
+
 /** The money besides the big number, wherever it is. */
-function summaryOf(view: WalletView, slot: bigint): string {
+function summaryOf(view: WalletView): string {
   const sum = (amounts: readonly bigint[]) => amounts.reduce((total, amount) => total + amount, 0n);
   const inSol = [
     { words: "in sub-accounts", lamports: sum(view.subAccounts.map((sub) => sub.lamports)) },
@@ -76,33 +81,26 @@ function summaryOf(view: WalletView, slot: bigint): string {
   const tokens = view.tokens.filter(
     ({ token, amount }) => token.mint !== USDC.mint && (amount ?? 0n) > 0n,
   );
-  const held = view.locks.some((lock) => lock.amount > 0n && lock.expiresAt > slot);
-  return [
+  const all = LIST.format([
     formatAsset(view.lamports, null),
     ...tokens.map(({ token, amount }) => formatAsset(amount ?? 0n, token)),
     ...inSol
       .filter(({ lamports }) => lamports > 0n)
       .map(({ words, lamports }) => `${formatAsset(lamports, null)} ${words}`),
-    ...(held ? ["some on hold"] : []),
-  ].join(", ");
-}
-
-interface HoldingsProps {
-  readonly wallet: OpenWallet;
-  /** The swig at the slider's moment. */
-  readonly view: WalletView;
-  readonly slot: bigint;
+  ]);
+  return `plus ${all}`;
 }
 
 /** Everything else the swig has. Closed, it is one line. */
-export function Holdings({ wallet, view, slot }: HoldingsProps) {
-  const { saved } = wallet;
-  const isBusy = useSimulator((state) => state.busy !== null);
+export function Holdings({ shown }: { readonly shown: Shown }) {
+  const { saved, view, slot } = shown;
+  const isBusy = useBusy();
   const holds = view.locks.filter((lock) => lock.amount > 0n && lock.expiresAt > slot);
   return (
     <details className="holdings">
       <summary>
-        and {summaryOf(view, slot)} <ChevronDown size={14} aria-hidden />
+        <span>{summaryOf(view)}</span>
+        <ChevronDown size={16} aria-hidden />
       </summary>
       <ul>
         <Balance
@@ -136,7 +134,7 @@ export function Holdings({ wallet, view, slot }: HoldingsProps) {
         ))}
         {view.vault !== null && (
           <Balance
-            name="Vault, outside the wallet"
+            name="Vault, outside your swig"
             text={formatAsset(view.vault.lamports, null)}
             onAdd={null}
           />
@@ -161,6 +159,9 @@ export function Holdings({ wallet, view, slot }: HoldingsProps) {
       <p className="soft" title={view.address}>
         {shorten(view.address)}
       </p>
+      {saved.beforePlay !== null && (
+        <p className="small soft">The three months start over with this change.</p>
+      )}
     </details>
   );
 }

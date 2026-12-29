@@ -1,14 +1,16 @@
 import { PublicKey } from "@solana/web3.js";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { CATALOG, infoOf, PROGRAMS } from "../app/catalog.ts";
-import { decimalsOf, SOL_DECIMALS, shorten } from "../app/format.ts";
+import { decimalsOf, SOL_DECIMALS } from "../app/format.ts";
 import { fromSpendLimit, type SpendLimit, toSpendLimit } from "../app/limits.ts";
 import { tokenAccountOwner, tokenOf } from "../app/names.ts";
+import { rememberRecipient } from "../app/roles.ts";
 import type { OpenWallet } from "../app/store.ts";
 import { SLOTS_PER_UNIT } from "../chain/duration.ts";
 import type { Permission, PermissionKind, ScopeLimit } from "../swig/permissions.ts";
 import { tokenAccountOf } from "../swig/wallet.ts";
 import {
+  AddressSelect,
   AmountField,
   AssetSelect,
   DurationField,
@@ -16,7 +18,6 @@ import {
   RecipientField,
   RoleSelect,
   Select,
-  TextField,
 } from "./Fields.tsx";
 
 interface RestProps {
@@ -83,11 +84,12 @@ function SpendSentence({ wallet, limit, opening, onChange }: SpendSentenceProps)
       : tokenAccountOwner(saved.contacts, token, limit.destination);
   const recipient = owner?.address ?? limit.destination;
   const setRecipient = (address: string | null) => {
-    const destination =
-      token === null || address === null
-        ? address
-        : tokenAccountOf(new PublicKey(address), token).toBase58();
-    onChange({ ...limit, destination });
+    if (token === null || address === null) {
+      onChange({ ...limit, destination: address });
+      return;
+    }
+    rememberRecipient(wallet, address);
+    onChange({ ...limit, destination: tokenAccountOf(new PublicKey(address), token).toBase58() });
   };
   return (
     <>
@@ -126,53 +128,7 @@ function SpendSentence({ wallet, limit, opening, onChange }: SpendSentenceProps)
   );
 }
 
-const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const PASTE = "paste";
-
-interface AddressFieldProps {
-  readonly label: string;
-  readonly value: string;
-  readonly known: readonly { readonly name: string; readonly address: string }[];
-  readonly onChange: (address: string) => void;
-}
-
-/** One of the addresses the app has a name for, or any pasted one. */
-function AddressField({ label, value, known, onChange }: AddressFieldProps) {
-  const [pasted, setPasted] = useState<string | null>(null);
-  if (pasted !== null) {
-    return (
-      <TextField
-        label={label}
-        value={pasted}
-        placeholder="Paste an address"
-        isInvalid={pasted !== ""}
-        onChange={(next) => {
-          const address = next.trim();
-          if (ADDRESS.test(address)) {
-            setPasted(null);
-            onChange(address);
-          } else setPasted(next);
-        }}
-      />
-    );
-  }
-  const isKnown = known.some((entry) => entry.address === value);
-  return (
-    <Select
-      label={label}
-      value={value}
-      onChange={(next) => (next === PASTE ? setPasted("") : onChange(next))}
-    >
-      {known.map((entry) => (
-        <option key={entry.address} value={entry.address}>
-          {entry.name}
-        </option>
-      ))}
-      {!isKnown && <option value={value}>{shorten(value)}</option>}
-      <option value={PASTE}>Paste an address…</option>
-    </Select>
-  );
-}
+const PROGRAM_NAMES = new Map<string, string>(PROGRAMS.map(({ name, address }) => [address, name]));
 
 type ScopePermission = Extract<Permission, { kind: "programScope" }>;
 
@@ -186,6 +142,7 @@ interface ScopeSentenceProps {
 
 function ScopeSentence({ wallet, permission, onChange }: ScopeSentenceProps) {
   const { balance, limit } = permission;
+  const { vault } = wallet.view;
   const decimals = balance.kind === "sol" ? SOL_DECIMALS : 0;
   const setLimit = (next: ScopeLimit) => onChange({ ...permission, limit: next });
   const amount = limit.kind === "none" ? 10n ** BigInt(decimals) : limit.amount;
@@ -235,20 +192,16 @@ function ScopeSentence({ wallet, permission, onChange }: ScopeSentenceProps) {
         </>
       )}
       in{" "}
-      <AddressField
+      <AddressSelect
         label="Watched account"
         value={permission.target}
-        known={
-          wallet.view.vault === null
-            ? []
-            : [{ name: "the vault", address: wallet.view.vault.address }]
-        }
+        known={new Map(vault === null ? [] : [[vault.address, "the vault"]])}
         onChange={(target) => onChange({ ...permission, target })}
       />{" "}
       of program{" "}
-      <AddressField
+      <AddressSelect
         label="Program"
-        known={PROGRAMS}
+        known={PROGRAM_NAMES}
         value={permission.programId}
         onChange={(programId) => onChange({ ...permission, programId })}
       />{" "}
@@ -312,7 +265,7 @@ function SubAccountNumber({ wallet, value, onChange }: SubAccountNumberProps) {
 
 /** How a sentence begins, for the groups where one blank chooses between permissions. */
 const OPENINGS: Partial<Record<PermissionKind, string>> = {
-  programCurated: "Call trusted programs",
+  programCurated: "Call the basic programs",
   program: "Call only",
   programAll: "Call any program",
   programScope: "Limit an account:",
@@ -322,7 +275,7 @@ const OPENINGS: Partial<Record<PermissionKind, string>> = {
   all: "Do everything",
   allButManageAuthority: "Do everything except manage roles",
   replaceAuthority: "Replace the key of",
-  closeSwig: "Close the wallet",
+  closeSwig: "Close the swig",
   subAccountV2Create: "Open sub-accounts",
   subAccountV2All: "Fully control",
   subAccountV2Sign: "Spend from",
@@ -363,9 +316,9 @@ function Rest({ wallet, permission, onChange }: RestProps) {
   switch (permission.kind) {
     case "program":
       return (
-        <AddressField
+        <AddressSelect
           label="Program"
-          known={PROGRAMS}
+          known={PROGRAM_NAMES}
           value={permission.programId}
           onChange={(programId) => onChange({ ...permission, programId })}
         />

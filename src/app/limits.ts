@@ -1,4 +1,5 @@
 import { PublicKey } from "@solana/web3.js";
+import { describePace, describeWindow } from "../chain/duration.ts";
 import type { Action } from "../swig/actions.ts";
 import {
   availableAt,
@@ -8,7 +9,7 @@ import {
   refillsAt,
 } from "../swig/permissions.ts";
 import { type RoleView, type Token, tokenAccountOf } from "../swig/wallet.ts";
-import { formatAmount, formatAsset } from "./format.ts";
+import { decimalsOf, formatAmount, formatAsset } from "./format.ts";
 import { tokenOf } from "./names.ts";
 import type { SavedWallet } from "./saved.ts";
 
@@ -136,6 +137,26 @@ export function formatIn({ unit }: Allowance, amount: bigint): string {
   return unit === null ? formatAmount(amount, 0) : formatAsset(amount, unit.token);
 }
 
+/** The same without "USDC" behind it. */
+export function numberIn({ unit }: Allowance, amount: bigint): string {
+  return formatAmount(amount, unit === null ? 0 : decimalsOf(unit.token));
+}
+
+/** "30 USDC a week", or "95 SOL in total". */
+export function describeLimit(allowance: Allowance): string {
+  const { limit, window } = allowance;
+  return `${formatIn(allowance, limit)} ${window === null ? "in total" : describePace(window)}`;
+}
+
+/** "30 USDC for the week": the same, once a part of it is gone. */
+export function describeShare(allowance: Allowance): string {
+  const { limit, window } = allowance;
+  const size = formatIn(allowance, limit);
+  if (window === null) return size;
+  const length = describeWindow(window);
+  return `${size} for ${/^\d/.test(length) ? "these" : "the"} ${length}`;
+}
+
 /** What an action takes out of the wallet, or null when it moves nothing. Null token means SOL. */
 export interface Spend {
   readonly token: Token | null;
@@ -154,10 +175,25 @@ export function spendOf(action: Action): Spend | null {
   }
 }
 
+/** What an action gives away, from the wallet or from another place that the role may use. */
+export function givenBy(action: Action): Spend | null {
+  if (action.kind === "drawFromVault" || action.kind === "sendFromSubAccount") {
+    return { token: null, amount: action.amount };
+  }
+  return spendOf(action);
+}
+
 /** Every key a role can hold instead of a limit: these skip all of its limits. */
 export function isUnlimited(role: RoleView): boolean {
   return role.permissions.some(
     ({ permission }) => permission.kind === "all" || permission.kind === "allButManageAuthority",
+  );
+}
+
+/** Who may let others in, change them or remove them. */
+export function mayManage(role: RoleView): boolean {
+  return role.permissions.some(
+    ({ permission }) => permission.kind === "all" || permission.kind === "manageAuthority",
   );
 }
 

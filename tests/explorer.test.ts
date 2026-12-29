@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { beforeAll, describe, expect, it } from "vitest";
 import explorer from "../api/explorer.ts";
-import { tryNow } from "../src/app/guide.ts";
+import { changeForm, tryNow } from "../src/app/guide.ts";
 import { USDC } from "../src/app/tokens.ts";
-import { changeForm, EXAMPLES, latest, letIn, start, useFakeStorage } from "./simulator.ts";
+import { EXAMPLES, latest, letIn, start, useFakeStorage } from "./simulator.ts";
 
 useFakeStorage();
 

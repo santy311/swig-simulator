@@ -10,9 +10,9 @@
   --primary: #191919;
   --on-primary: #ffffff;
   --accent: #257de0;
-  --good: #0aac23;
-  --warning: #fbb315;
+  --good: #008a17;
   --critical: #dc3c3d;
+  --critical-text: #c92a2b;
   --hue-0: #257de0;
   --hue-1: #f47230;
   --hue-2: #00b894;
@@ -20,10 +20,23 @@
   --hue-4: #ee7fac;
   --hue-5: #008a17;
   --hue-6: #6a4ce2;
-  --hue-7: #ec4647;
   --hue-other: #8a8a8a;
-  --shadow-lifted: 0 8px 24px rgb(0 0 0 / 16%);
+  --on-hue-0: #ffffff;
+  --on-hue-1: #191919;
+  --on-hue-2: #191919;
+  --on-hue-3: #191919;
+  --on-hue-4: #191919;
+  --on-hue-5: #ffffff;
+  --on-hue-6: #ffffff;
+  --on-hue-other: #191919;
+  --shadow-lifted: 0 1px 3px rgb(0 0 0 / 8%), 0 16px 48px rgb(0 0 0 / 14%);
+  --swig-logo-inverse: url("/swig-light.png");
   --width: 1480px;
+  /* The open role and the three months below it share these columns. */
+  --label: 156px;
+  --end: 142px;
+  --gap: 16px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   font-family:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   font-size: 15px;
@@ -43,6 +56,8 @@
     --primary: #efefef;
     --on-primary: #191919;
     --accent: #338ced;
+    --good: #0aac23;
+    --critical-text: #f17474;
     --hue-0: #338ced;
     --hue-1: #e76624;
     --hue-2: #00a888;
@@ -50,9 +65,12 @@
     --hue-4: #e24d8b;
     --hue-5: #0aac23;
     --hue-6: #9887ef;
-    --hue-7: #eb6263;
     --hue-other: #7d7d7d;
-    --shadow-lifted: 0 8px 24px rgb(0 0 0 / 60%);
+    --on-hue-0: #191919;
+    --on-hue-5: #191919;
+    --on-hue-6: #191919;
+    --shadow-lifted: 0 16px 48px rgb(0 0 0 / 60%);
+    --swig-logo-inverse: url("/swig-dark.png");
   }
 }
 
@@ -66,14 +84,35 @@ h2,
 h3,
 p,
 ul,
+ol,
+dl,
+dd,
 pre,
 fieldset {
   margin: 0;
   padding: 0;
 }
 
-ul {
+fieldset {
+  min-width: 0;
+  border: 0;
+}
+
+ul,
+ol {
   list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-size: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+strong {
+  font-weight: 600;
 }
 
 html {
@@ -88,8 +127,8 @@ body {
 button,
 input,
 select {
-  font: inherit;
   color: inherit;
+  font: inherit;
 }
 
 button,
@@ -99,7 +138,11 @@ summary {
 
 button:disabled {
   cursor: default;
-  opacity: 0.4;
+  opacity: 0.45;
+}
+
+svg {
+  flex: none;
 }
 
 :focus-visible {
@@ -107,10 +150,14 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* Titles only get the focus for whoever listens to the page. */
+[tabindex="-1"]:focus-visible {
+  outline: 0;
+}
+
 code {
-  color: var(--ink-soft);
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 12px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 
@@ -124,50 +171,51 @@ code {
 
 .top {
   display: flex;
+  gap: 24px;
   align-items: center;
-  gap: 8px;
   width: 100%;
   max-width: var(--width);
-  min-height: 68px;
+  height: 64px;
   margin: 0 auto;
-  padding: 16px 24px;
+  padding: 0 32px;
 }
 
 .top img {
   display: block;
 }
 
-.top .icon-button {
-  margin-left: auto;
+.top p {
+  margin-right: auto;
+}
+
+.top .link {
+  white-space: nowrap;
+}
+
+.top .button {
+  margin-right: -14px;
+}
+
+.notice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: fit-content;
+  max-width: calc(100% - 48px);
+  margin: 0 auto 16px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.notice p {
+  margin-right: 8px;
 }
 
 .problem {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  max-width: calc(100% - 48px);
-  margin: 0 auto;
-  padding: 8px 8px 8px 16px;
-  border-radius: 10px;
+  border-color: transparent;
   background: color-mix(in oklab, var(--critical) 12%, var(--surface));
-}
-
-.message {
-  display: grid;
-  flex: 1;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
-  padding: 24px;
-  text-align: center;
-}
-
-.message h1,
-.step h1 {
-  font-size: 26px;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
 }
 
 /* Small parts */
@@ -176,16 +224,43 @@ code {
   color: var(--ink-soft);
 }
 
+.small {
+  font-size: 13px;
+}
+
+.refused {
+  color: var(--critical-text);
+}
+
+svg.refused {
+  vertical-align: -2px;
+}
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
 .button {
   display: inline-flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
   padding: 6px 14px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--blank);
+  font-weight: 600;
   white-space: nowrap;
   transition: background 0.15s;
+}
+
+.button.large {
+  min-height: 44px;
+  padding: 8px 20px;
+  border-radius: 12px;
 }
 
 .button:hover:not(:disabled) {
@@ -195,21 +270,31 @@ code {
 .button.primary {
   background: var(--primary);
   color: var(--on-primary);
-  font-weight: 600;
 }
 
 .button.primary:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--primary) 85%, var(--surface));
+  background: color-mix(in oklab, var(--primary) 84%, var(--surface));
+}
+
+.button.plain {
+  background: transparent;
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.button.plain:hover:not(:disabled) {
+  background: var(--blank);
+  color: var(--ink);
 }
 
 .icon-button {
   display: grid;
   flex: none;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
   color: var(--ink-soft);
 }
@@ -233,18 +318,77 @@ code {
   color: var(--ink);
 }
 
-.field {
-  width: 100%;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: transparent;
+.tile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--blank);
+}
+
+.tile svg:not(.ring) {
+  width: 50%;
+  height: 50%;
+}
+
+.tile[data-big="true"] {
+  width: 88px;
+  height: 88px;
+  border-radius: 26px;
+}
+
+.tile[data-colored="true"] {
+  background: color-mix(in oklab, var(--role) 16%, var(--surface));
+  color: color-mix(in oklab, var(--role) 72%, var(--ink));
+}
+
+.ring {
+  position: absolute;
+  inset: -6%;
+  width: 112%;
+  height: 112%;
+  overflow: visible;
+  animation: draw 0.9s both ease-in-out;
+  fill: none;
+  stroke: var(--accent);
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+  stroke-width: 5;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* The head of the logo, for the button that a page has for your swig. */
+.swig-head {
+  width: 21px;
+  height: 20px;
+  background: var(--swig-logo-inverse) left / auto 20px no-repeat;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Sentences: words you can change look like words, with a line under them. */
 
 .sentence {
-  line-height: 2;
+  line-height: 2.1;
 }
 
 .blank {
@@ -252,10 +396,10 @@ code {
   height: auto;
   padding: 0 2px;
   border: 0;
-  border-bottom: 1px solid var(--line-strong);
+  border-bottom: 1.5px solid var(--ink-soft);
   border-radius: 0;
   background: transparent;
-  color: var(--ink);
+  font-weight: 600;
   line-height: 1.5;
   transition: background 0.15s;
 }
@@ -291,239 +435,55 @@ select.blank {
   border-color: var(--critical);
 }
 
+.blank[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 1px 0 var(--critical);
+}
+
 .pair {
   display: inline-flex;
-  align-items: baseline;
   gap: 4px;
+  align-items: baseline;
   max-width: 100%;
 }
 
-.card {
-  padding: 24px 28px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--surface);
+.unbroken {
+  white-space: nowrap;
 }
 
-.rule {
-  padding: 4px 0;
-}
-
-.rule-line {
-  display: flex;
-  align-items: flex-start;
-}
-
-.rule-line .sentence {
-  flex: 1;
-  min-width: 0;
-}
-
-.rule-line .icon-button {
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-
-.rule:hover .icon-button,
-.rule:focus-within .icon-button,
-.icon-button[aria-expanded="true"] {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .rule-line .icon-button {
-    opacity: 0.6;
-  }
-}
-
-.about {
-  padding: 2px 0 8px;
-  color: var(--ink-soft);
-  font-size: 14px;
-}
-
-.refusal {
-  margin-top: 12px;
-  color: var(--critical);
-}
-
-.meter-track {
-  height: 3px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--line);
-}
-
-.meter-fill {
-  height: 100%;
-  border-radius: 2px;
-  background: var(--role, var(--accent));
-  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.meter-text {
-  padding: 4px 0;
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
-/* Try it */
-
-.try-line {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  /* The verdict changes while you type. The rest should not move. */
-  min-height: 46px;
-}
-
+/* What helps is next to the answer, so that a yes and a no are as high. */
 .verdict {
-  color: var(--ink-soft);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-content: start;
+  min-height: 50px;
 }
 
-.verdict svg {
-  margin-right: 2px;
-  vertical-align: -3px;
+.verdict > * {
+  grid-column: 1;
 }
 
-.verdict[data-kind="allowed"] svg {
-  color: var(--good);
+.verdict > span {
+  text-wrap: pretty;
 }
 
-.verdict[data-kind="refused"] svg,
-.verdict [data-kind="refused"] svg {
-  color: var(--critical);
-}
-
-/* Transactions */
-
-.transactions {
-  padding: 0 28px;
-}
-
-.transactions h2 {
-  margin-bottom: 6px;
-  font-size: 18px;
-  letter-spacing: -0.01em;
-}
-
-.transactions > .link {
-  margin-top: 6px;
-}
-
-.receipt summary {
+.verdict strong {
   display: flex;
-  gap: 8px;
-  padding: 5px 0;
-  list-style: none;
-}
-
-.receipt summary::-webkit-details-marker {
-  display: none;
-}
-
-.receipt-icon svg {
-  display: block;
-  margin-top: 3px;
-}
-
-.receipt-icon[data-kind="allowed"] {
-  color: var(--good);
-}
-
-.receipt-icon[data-kind="refused"] {
-  color: var(--critical);
-}
-
-.receipt-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.receipt-when,
-.receipt-signature {
-  color: var(--ink-soft);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.receipt-when {
-  min-width: 56px;
-  text-align: right;
-}
-
-.receipt-signature {
-  font-size: 12px;
-  line-height: inherit;
-}
-
-.signature {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 8px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-soft);
-  font-size: 12px;
-  text-align: left;
-}
-
-.signature:hover {
-  color: var(--ink);
-}
-
-.signature code {
-  overflow-wrap: anywhere;
-}
-
-.signature svg {
-  flex: none;
-}
-
-.explorer {
-  display: inline-flex;
   gap: 6px;
   align-items: center;
-  margin-bottom: 8px;
 }
 
-.receipt-body {
-  padding: 2px 0 12px 24px;
-  color: var(--ink-soft);
-  font-size: 14px;
+.verdict strong:not(.refused) svg {
+  color: var(--good);
 }
 
-.receipt-body table {
-  width: 100%;
-  margin-bottom: 8px;
-  border-collapse: collapse;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+.verdict .try-buttons {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
 }
 
-.receipt-body th {
-  font-weight: 400;
-  text-align: left;
-}
-
-.receipt-body td {
-  text-align: right;
-}
-
-.receipt-body td:last-child {
-  color: var(--ink);
-}
-
-.logs pre {
-  max-height: 220px;
-  padding: 12px;
-  overflow: auto;
-  border-radius: 9px;
-  background: var(--blank);
-  font-size: 11px;
+.verdict .try-buttons:empty {
+  display: none;
 }
 
 /* The first steps: one question or one sentence, in the middle of the screen */
@@ -532,65 +492,62 @@ select.blank {
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 16px;
   align-items: center;
   justify-content: center;
-  gap: 16px;
   width: 100%;
-  max-width: 480px;
+  max-width: 512px;
   margin: 0 auto;
-  padding: 24px 24px 88px;
+  padding: 16px 24px 72px;
   text-align: center;
+  text-wrap: balance;
 }
 
 .step > p {
-  max-width: 400px;
-  text-wrap: balance;
+  max-width: 420px;
 }
 
 .step h1 {
-  text-wrap: balance;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
-.small {
-  font-size: 13px;
+.question {
+  margin-top: 8px;
+}
+
+.question h2 {
+  font-size: 17px;
 }
 
 .step-buttons {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 4px;
-  margin-top: 12px;
-}
-
-.button.plain {
-  background: transparent;
-  color: var(--ink-soft);
-}
-
-.button.plain:hover:not(:disabled) {
-  background: var(--blank);
-  color: var(--ink);
+  margin-top: 8px;
 }
 
 .options {
   width: 100%;
-  margin: 12px 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
   text-align: left;
 }
 
-.options li {
-  animation: rise 0.5s both cubic-bezier(0.2, 0.8, 0.2, 1);
-  animation-delay: calc(sibling-index() * 45ms);
+.options li + li {
+  border-top: 1px solid var(--line);
 }
 
 .options button {
-  display: flex;
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  column-gap: 14px;
   align-items: center;
-  gap: 16px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 11px 16px;
   border: 0;
-  border-radius: 16px;
   background: transparent;
   text-align: left;
   transition: background 0.15s;
@@ -600,135 +557,127 @@ select.blank {
   background: var(--blank);
 }
 
-.options button > span:last-child {
-  display: grid;
-  min-width: 0;
+.options button:focus-visible {
+  outline-offset: -3px;
+  border-radius: 18px;
 }
 
-.options strong,
-.row strong {
-  font-weight: 600;
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
-.tile {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+.options .tile {
+  grid-row: 1 / span 2;
   border: 1px solid var(--line);
-  border-radius: 13px;
   background: var(--surface);
 }
 
-.tile svg:not(.ring) {
-  width: 46%;
-  height: 46%;
+.options strong,
+.options .soft {
+  grid-column: 2;
 }
 
-.tile[data-big="true"] {
-  width: 88px;
-  height: 88px;
-  border-radius: 26px;
+.options .soft {
+  font-size: 13px;
 }
 
-.tile[data-colored="true"] {
-  border-color: transparent;
-  background: color-mix(in oklab, var(--role) 14%, var(--surface));
-  color: var(--role);
+.options button > svg {
+  grid-area: 1 / 3 / span 2;
+  color: var(--line-strong);
 }
 
-.ring {
-  position: absolute;
-  inset: -5%;
-  width: 110%;
-  height: 110%;
-  overflow: visible;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  animation: draw 0.9s both ease-in-out;
+.picture {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
 }
 
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
-  }
+.picture .tile {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
 }
 
-/* The swig and the apps on the left, one web page on the right */
+.picture .tile:first-child {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.picture-payments {
+  display: flex;
+  gap: 6px;
+  padding: 0 16px;
+}
+
+/* Three payments go through, one after the other. The fourth would be over the limit. */
+.picture-payments svg {
+  --past: -3px;
+  width: 40px;
+  height: 40px;
+  padding: 11px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--role) 16%, var(--surface));
+  color: color-mix(in oklab, var(--role) 72%, var(--ink));
+  animation: rise 0.4s backwards var(--ease);
+  animation-delay: calc(sibling-index() * 0.22s);
+}
+
+.picture-payments svg:last-child {
+  padding: 9px;
+  border: 2px dashed var(--critical);
+  background: none;
+  color: var(--critical-text);
+  animation-name: bounce;
+}
+
+/* The swig and the apps on the left, one app on the right */
 
 .home {
-  position: relative;
   display: grid;
-  flex: 1;
-  grid-template-columns: 372px minmax(0, 1fr);
-  gap: 24px;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: 344px minmax(0, 1fr);
+  gap: 20px 24px;
+  align-items: start;
   width: 100%;
   max-width: var(--width);
   margin: 0 auto;
-  padding: 0 24px 40px;
-}
-
-.side {
-  position: sticky;
-  top: 24px;
-  align-self: start;
-}
-
-.stage {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  min-width: 0;
+  padding: 0 32px 32px;
 }
 
 .treasury {
-  padding: 20px 24px 14px;
-}
-
-.apps {
-  margin-top: 24px;
-  padding: 0 24px;
-}
-
-.apps h2 {
-  margin-bottom: 4px;
-  color: var(--ink-soft);
-  font-size: 15px;
-  font-weight: 400;
-}
-
-.apps .link {
-  margin-top: 8px;
+  padding: 20px 24px 12px;
 }
 
 .balance {
-  font-size: 40px;
-  font-weight: 650;
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
 }
 
-/* Everything besides the big number: one line until it is opened. */
+.balance > strong {
+  font-size: 44px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
 
-.holdings {
+.payment {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
   color: var(--ink-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: rise 0.3s backwards var(--ease);
+}
+
+.payment strong {
+  color: var(--ink);
 }
 
 .holdings summary {
-  width: fit-content;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink-soft);
   list-style: none;
 }
 
@@ -740,18 +689,12 @@ select.blank {
   color: var(--ink);
 }
 
-.holdings summary svg {
-  vertical-align: -2px;
+.holdings summary > svg {
   transition: rotate 0.2s;
 }
 
-.holdings[open] > summary svg {
+.holdings[open] > summary > svg {
   rotate: 180deg;
-}
-
-.holdings[open] {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
 }
 
 .holdings > ul {
@@ -760,8 +703,8 @@ select.blank {
 
 .holdings li {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
   min-height: 32px;
 }
 
@@ -770,18 +713,20 @@ select.blank {
 }
 
 .holdings li span::first-letter,
-.receipt-body tbody > tr > :first-child::first-letter {
+.transaction-details th::first-letter {
   text-transform: uppercase;
 }
 
 .holdings li strong {
-  color: var(--ink);
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .holdings > ul ~ * {
   margin-top: 8px;
+}
+
+.holdings p svg {
+  vertical-align: -1px;
 }
 
 .token-choices {
@@ -791,337 +736,352 @@ select.blank {
   padding-top: 8px;
 }
 
-.members {
-  margin-top: 10px;
+.members-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 16px 0 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
-.members li,
-.apps li {
+/* In line with the card above, which has a border. */
+.apps {
+  padding: 0 25px;
+}
+
+.apps h2 {
+  margin-bottom: 6px;
+}
+
+.rows li {
   margin: 0 -12px;
-  border-radius: 14px;
-  animation: rise 0.5s both cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .row {
   display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 0 14px;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  column-gap: 12px;
   align-items: center;
   width: 100%;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background: none;
+  line-height: 1.4;
   text-align: left;
   transition: background 0.15s;
 }
 
 .row:hover {
-  background: color-mix(in oklab, var(--blank) 50%, transparent);
+  background: color-mix(in oklab, var(--line) 45%, transparent);
 }
 
 .row[aria-current="page"] {
-  background: color-mix(in oklab, var(--blank) 75%, transparent);
-}
-
-.row[aria-current="page"] .bar {
-  background: var(--line-strong);
-}
-
-.row .tile {
-  grid-row: span 2;
-}
-
-.row > .soft,
-.row-line > span {
-  font-size: 14px;
-}
-
-.row-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-variant-numeric: tabular-nums;
-}
-
-/* A web page: what an app looks like, and its role in the swig next to it */
-
-.browser {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
-  /* The tallest page of an example, so that time stays where it is when the page changes. */
-  min-height: 592px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--surface);
-  container-type: inline-size;
-}
-
-.browser-bar {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  padding: 9px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.browser-bar i {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
   background: var(--line);
 }
 
-.browser-bar p {
-  width: min(360px, 60%);
-  min-height: 26px;
-  /* In the middle of the bar, not of what the three dots leave. */
-  margin: 0 auto;
-  translate: -27px;
-  border-radius: 9px;
-  background: var(--blank);
+.row > .tile {
+  grid-row: 1 / span 2;
+}
+
+/* A tile without a color of its own would not be seen on the open row. */
+.row[aria-current="page"]
+  > .tile:not(
+    [style*="hue-0"],
+    [style*="hue-1"],
+    [style*="hue-2"],
+    [style*="hue-3"],
+    [style*="hue-4"],
+    [style*="hue-5"],
+    [style*="hue-6"]
+  ) {
+  background: var(--surface);
+}
+
+.row > strong,
+.row > .soft {
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row > .soft {
+  font-size: 13px;
+}
+
+.row-end {
+  display: flex;
+  grid-area: 1 / 3 / span 2;
+  gap: 4px;
+  align-items: center;
   color: var(--ink-soft);
   font-size: 13px;
-  line-height: 26px;
-  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
-.browser-bar svg {
-  vertical-align: -1px;
+.row-end strong {
+  color: var(--ink);
+  font-size: 15px;
 }
 
-.empty-page {
+.more {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+}
+
+.more:hover {
+  color: var(--ink);
+}
+
+/* A popup lies over the page, in the same place: a tall one makes the column taller. */
+.right {
   display: grid;
-  flex: 1;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  padding: 40px 24px;
-  text-align: center;
+  grid-area: 1 / 2 / span 2;
+  outline: 0;
+  scroll-margin-top: 16px;
 }
 
-.empty-page h2 {
-  font-size: 26px;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-.empty-page p {
-  max-width: 340px;
-  text-wrap: balance;
-}
-
-/* The page, and what is open over it, in one place: a tall popup makes the window taller. */
-.view {
-  position: relative;
-  display: grid;
-  flex: 1;
-}
-
-.view > * {
+.right > * {
   grid-area: 1 / 1;
   min-width: 0;
 }
 
-.popup-layer {
+.content {
   display: grid;
-  place-items: center;
-  padding: 32px 20px;
+  gap: 16px;
+  align-content: start;
 }
 
-.backdrop {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  background: color-mix(in oklab, var(--page) 65%, transparent);
-  cursor: default;
-  animation: fade 0.2s both;
+/* The slider is already further than the numbers. Most of the time that is too short to see. */
+.content[aria-busy="true"] :is(.stage, .weeks, .time-total) {
+  opacity: 0.4;
+  transition: opacity 0.2s 0.3s;
 }
 
-.popup {
-  position: relative;
-  width: 100%;
-  max-width: 420px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 18px;
-  outline: 0;
-  background: none;
-  color: inherit;
-  box-shadow: var(--shadow-lifted);
-  animation: rise 0.3s both cubic-bezier(0.2, 0.8, 0.2, 1);
+/* As high for every app, so that nothing jumps when the mouse goes down the list. */
+.page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+  min-height: 492px;
 }
 
-.popup[data-wide="true"] {
-  max-width: 600px;
+.page > :only-child {
+  grid-row: 1 / -1;
 }
 
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
+.content[data-timed="false"] .page:has(.try) {
+  min-height: 0;
 }
 
-.rights {
-  margin: 14px 0 8px;
+.content[data-timed="false"] .page:has(> .site:only-child, > .ready) {
+  min-height: max(520px, 100dvh - 96px);
 }
 
-.rights li {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  padding: 5px 0;
+.below {
+  padding: 20px 24px 14px;
 }
 
-.rights svg {
-  flex: none;
-  color: var(--role);
-  translate: 0 2px;
+.below:empty {
+  display: none;
 }
 
-.rights li.soft svg {
-  color: inherit;
+.ready {
+  display: grid;
+  gap: 12px;
+  align-content: center;
+  justify-items: center;
+  padding: 24px 24px 80px;
+  text-align: center;
+  text-wrap: balance;
+  animation: rise 0.6s 0.2s both var(--ease);
 }
+
+.ready h2 {
+  font-size: 40px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.ready .button {
+  margin-top: 12px;
+}
+
+/* The web page of an app, in the app's color */
 
 .site {
-  --site: color-mix(in oklab, var(--role) 8%, var(--surface));
+  --site: color-mix(in oklab, var(--role) 7%, var(--surface));
   display: grid;
-  flex: 1;
-  grid-template-columns: minmax(300px, 1fr) minmax(0, 472px);
   grid-template-rows: auto 1fr;
-  gap: 20px 36px;
-  padding: 20px 28px 28px 36px;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--role) 14%, var(--line));
+  border-radius: 18px;
   background: var(--site);
+  container-type: inline-size;
 }
 
-.site header {
-  display: flex;
-  grid-column: 1 / -1;
+.site-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 10px) 1fr 42px;
+  gap: 6px;
   align-items: center;
-  justify-content: space-between;
-}
-
-.site-brand {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 17px;
-  font-weight: 650;
-}
-
-.site-brand svg {
-  width: 20px;
-  height: 20px;
-  color: var(--role);
-}
-
-.site-status {
-  padding: 3px 12px;
-  border-radius: 20px;
+  height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid color-mix(in oklab, var(--role) 14%, var(--line));
   background: var(--surface);
   color: var(--ink-soft);
   font-size: 13px;
 }
 
-.site-status::before {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 7px;
+.site-bar i {
+  height: 10px;
   border-radius: 50%;
-  background: var(--good);
-  content: "";
-  vertical-align: 1px;
+  background: var(--line);
 }
 
-.site-main {
-  padding-top: 28px;
+.site-bar span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
 }
 
-.site-main h2 {
-  max-width: 13em;
-  font-size: 38px;
+.site-page {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 28px clamp(24px, 6cqi, 80px);
+  align-content: center;
+  align-self: center;
+  padding: 32px clamp(24px, 10cqi, 120px);
+}
+
+.site-words {
+  align-self: end;
+}
+
+.site-words h2 {
+  font-size: clamp(30px, 4.2cqi, 42px);
   font-weight: 700;
   letter-spacing: -0.03em;
-  line-height: 1.12;
+  line-height: 1.15;
   text-wrap: balance;
 }
 
-.site-main > p {
-  max-width: 420px;
-  margin-top: 10px;
-  font-size: 16px;
+.site-words p {
+  margin-top: 12px;
+  color: color-mix(in oklab, var(--ink) 72%, var(--site));
+  font-size: 17px;
 }
 
-.so-far strong {
-  font-size: 24px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+.site-actions {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  align-self: start;
 }
 
-.so-far strong::first-letter {
-  text-transform: uppercase;
+.site-page > .art {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  justify-self: end;
+}
+
+/* Once the app is in, its page moves up to make room for what it does. */
+.site[data-banner="true"] .site-bar {
+  height: 32px;
+}
+
+.site[data-banner="true"] .site-page {
+  grid-template-rows: auto;
+  grid-template-columns: minmax(0, 1fr) auto 164px;
+  gap: 32px;
+  height: 116px;
+  padding: 0 32px 0 24px;
+}
+
+.site[data-banner="true"] .site-words {
+  align-self: center;
+}
+
+.site[data-banner="true"] .site-words h2 {
+  font-size: 22px;
+}
+
+.site[data-banner="true"] .site-words p {
+  margin-top: 2px;
+  font-size: 15px;
+}
+
+.site[data-banner="true"] .site-actions {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  align-self: center;
+}
+
+.site[data-banner="true"] .art {
+  grid-area: 1 / 3;
+  height: 88px;
+}
+
+/* Too small to read there. */
+.site[data-banner="true"] .art text {
+  display: none;
+}
+
+/* Grow has an amount to pick there, which matters more than its drawing. */
+@container (max-width: 920px) {
+  .site[data-banner="true"] .site-page:has(.investment) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .site[data-banner="true"] .site-page:has(.investment) > .art {
+    display: none;
+  }
 }
 
 /* A little of each app's own voice. */
 
-.site[data-app="arcade"] .site-main h2,
-.site[data-app="trader"] .site-main h2,
-.site[data-app="own"] .site-main h2 {
+.site:is([data-app="arcade"], [data-app="trader"], [data-app="own"]) h2 {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.06em;
 }
 
-.site[data-app="shop"] .site-main h2,
-.site[data-app="desk"] .site-main h2,
-.site[data-app="accountant"] .site-main h2 {
+.site:is([data-app="shop"], [data-app="desk"], [data-app="accountant"]) h2 {
   font-family: ui-serif, "New York", Georgia, serif;
-  font-weight: 600;
   letter-spacing: -0.02em;
-}
-
-.art {
-  display: block;
-  width: min(100%, 360px);
-  margin-top: 32px;
-  overflow: visible;
-}
-
-/* Next to the words, unless a role to change is there. */
-.site > .art {
-  width: min(100%, 420px);
-  margin: 0;
-  place-self: center;
-}
-
-.site > .site-main:has(+ .art) {
-  align-self: center;
-  padding: 0 0 28px;
 }
 
 .investment {
   display: flex;
   gap: 14px;
   align-items: center;
-  margin-top: 8px;
-  font-size: 16px;
+  white-space: nowrap;
 }
 
-/* Three amounts high. The one in the middle is picked, the others fade out. */
+/* Three amounts high. The one in the middle is picked. */
 .wheel {
   position: relative;
   flex: none;
-  width: 132px;
+  width: 124px;
   border-radius: 12px;
 }
 
 .wheel::before {
   position: absolute;
   inset: var(--row) 0;
-  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--role) 14%, var(--line));
+  border-radius: 10px;
   background: var(--surface);
   content: "";
 }
@@ -1131,17 +1091,15 @@ select.blank {
   outline-offset: 2px;
 }
 
-.wheel fieldset {
+.wheel > [role="radiogroup"] {
   position: relative;
   height: calc(var(--row) * 3);
   padding: var(--row) 0;
-  border: 0;
   overflow-y: scroll;
   overscroll-behavior: contain;
   scroll-behavior: smooth;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
-  mask-image: linear-gradient(transparent -12%, #000 36%, #000 64%, transparent 112%);
 }
 
 .wheel label {
@@ -1152,7 +1110,6 @@ select.blank {
   place-items: center;
   color: var(--ink-soft);
   cursor: pointer;
-  font-size: 18px;
   font-variant-numeric: tabular-nums;
   scroll-snap-align: center;
   transition:
@@ -1162,41 +1119,1145 @@ select.blank {
 
 .wheel label:has(:checked) {
   color: var(--ink);
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
-.wheel > svg {
+.wheel > button {
   position: absolute;
-  top: calc(50% - 8px);
-  right: 12px;
+  right: 1px;
+  display: grid;
+  width: 32px;
+  height: calc(var(--row) / 2 - 1px);
+  padding: 0 0 2px;
+  place-items: end center;
+  border: 0;
+  background: none;
   color: var(--ink-soft);
-  pointer-events: none;
 }
 
-.site-main .step-buttons {
-  gap: 8px;
-  margin-top: 24px;
+.wheel > button:first-of-type {
+  bottom: 50%;
 }
 
-.site-main .button {
-  padding: 9px 20px;
-  border-radius: 11px;
+.wheel > button:last-of-type {
+  top: 50%;
+  padding: 2px 0 0;
+  place-items: start center;
 }
 
-/* The line under the buttons comes and goes. The rest should not move. */
-.site-main .verdict {
-  min-height: 24px;
-  margin-top: 14px;
+.wheel > button:hover {
+  color: var(--ink);
+}
+
+/* The button for another amount takes the place of the words. */
+.site[data-banner="true"] .investment > :last-child {
+  width: 148px;
+  padding-inline: 0;
+}
+
+/* Once it is in, only the picked one: the others would look like more numbers. */
+.site[data-banner="true"] .wheel::before {
+  inset: 0;
+}
+
+.site[data-banner="true"] .wheel > [role="radiogroup"] {
+  height: var(--row);
+  padding: 0;
+}
+
+/* The open role: what it wants, what your swig says, and what is left */
+
+.stage {
+  display: grid;
+  gap: 16px;
+  align-content: space-between;
+  padding: 20px 24px 16px;
+}
+
+.stage > header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+}
+
+.stage > header > .tile {
+  align-self: start;
+  width: 64px;
+  height: 64px;
+  margin-top: 10px;
+  border-radius: 19px;
+}
+
+/* There is always room for the line that says why not. */
+.stage > header:has(+ .limit) .stage-words {
+  min-height: 112px;
+}
+
+.stage h2 {
+  display: grid;
+  min-height: 84px;
+  align-content: center;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 32px;
+}
+
+.stage h2 > span {
+  text-wrap: pretty;
+}
+
+.stage-words p {
+  margin-top: 4px;
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.stage h2 small,
+.popup h2 small {
+  color: var(--ink-soft);
   font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 20px;
 }
 
-.art-tile {
-  width: 132px;
-  height: 132px;
-  margin-top: 28px;
-  border-radius: 36px;
+[data-answer="refused"] {
+  color: var(--critical-text);
+}
+
+.stage-buttons {
+  display: flex;
+  gap: 8px;
+  align-self: start;
+}
+
+/* An app of your own can have any name. */
+.stage-buttons span {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.limit {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr) var(--end);
+  gap: 10px var(--gap);
+  align-items: end;
+}
+
+.limit-left {
+  color: var(--ink-soft);
+  line-height: 20px;
+}
+
+.limit-left > strong {
+  display: block;
+  color: var(--ink);
+  font-size: 52px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 52px;
+}
+
+.limit-left > strong[data-long="true"] {
+  font-size: 34px;
+}
+
+.limit-note {
+  display: flex;
+  grid-column: 2 / -1;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+}
+
+.pieces {
+  display: flex;
+  gap: 4px;
+}
+
+/* There can be ten of them. */
+.pieces li {
+  flex: 1 1 0;
+  min-width: min(36px, 10% - 4px);
+}
+
+.piece-label {
+  display: block;
+  height: 22px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Without room beside the number, the check goes above it. */
+.piece {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 5px;
+  place-content: center;
+  align-items: center;
+  height: 70px;
+  border-radius: 10px;
+  background: var(--role);
+  color: var(--on-role);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  transition:
+    background 0.35s,
+    color 0.35s;
+}
+
+.piece[data-used="true"] {
+  background: color-mix(in oklab, var(--role) 16%, var(--surface));
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.piece[data-latest="true"] {
+  box-shadow: inset 0 0 0 2px var(--role);
+  font-weight: 650;
+}
+
+/* What was just paid lifts off. What stays behind is the place where it was. */
+.piece-leaving {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: var(--role);
+  color: var(--on-role);
+  font-weight: 650;
+  opacity: 0;
+  pointer-events: none;
+  animation: leave 0.6s cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+@keyframes leave {
+  0%,
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-26px);
+  }
+}
+
+.refused-piece {
+  animation: bounce 0.45s both var(--ease);
+}
+
+.refused-piece .piece-label {
+  color: var(--critical-text);
+  font-weight: 600;
+}
+
+.refused-piece .piece {
+  border: 2px dashed var(--critical);
+  background: none;
+  color: var(--critical-text);
+}
+
+/* It runs into the end of the limit, and does not get past it. */
+@keyframes bounce {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateX(var(--past, -8px));
+  }
+}
+
+.limit-note p {
+  color: var(--ink-soft);
+}
+
+/* What to do is always at the end. */
+.limit-note > :not(p) {
+  margin-left: auto;
+}
+
+/* Where others have their limit: what somebody may do, each in its own piece. */
+.rights {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 4px;
+}
+
+.rights li {
+  display: grid;
+  place-content: center;
+  min-height: 70px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--role) 16%, var(--surface));
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.limit:has(> .rights) > .limit-left {
+  align-self: center;
+}
+
+/* What was refused has its time above it. */
+.limit:has(> .rights + .refused-piece) > .limit-left {
+  padding-top: 22px;
+}
+
+.try-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Your own page has room: what you want to try is the biggest thing on it. */
+.stage:has(> .try) {
+  align-content: start;
+}
+
+.try {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px 0 0 80px;
+}
+
+.try .sentence {
+  font-size: 22px;
+}
+
+.try-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: start;
+  width: 100%;
+}
+
+/* The first line of the answer is in line with the button. */
+.try-now .verdict {
+  flex: 1 1 240px;
+  padding-top: 7px;
+}
+
+/* Three months. The line, the weeks and every row share the columns of the limit above. */
+
+.time {
+  position: relative;
+  display: grid;
+  grid-template-rows: 20px 22px 24px auto;
+  grid-template-columns: var(--label) minmax(0, 1fr) var(--end);
+  column-gap: var(--gap);
+  align-items: center;
+}
+
+/* Every part has its place: the slider covers the whole column in the middle. */
+.play {
+  grid-area: 1 / 1 / span 2;
+  justify-self: start;
+  gap: 6px;
+  min-width: calc(var(--label) - 8px);
+  padding-inline: 8px;
+  /* Its text changes at once, and could not be read while only the background takes its time. */
+  transition: none;
+}
+
+.months {
+  grid-area: 1 / 2;
+}
+
+.line {
+  grid-area: 2 / 2;
+}
+
+.time-week {
+  grid-area: 3 / 1;
+}
+
+.week-numbers {
+  grid-area: 3 / 2;
+}
+
+.time-taken {
+  grid-area: 3 / 3;
+}
+
+.time ul {
+  grid-area: 4 / 1 / auto / -1;
+}
+
+/* The gaps between the boxes are on their sides, so the first and the last one stick out a little. */
+.months,
+.week-numbers,
+.weeks {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin: 0 -1.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.months,
+.week-numbers,
+.time-week,
+.time-taken {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.months span {
+  grid-column: span 4;
+  padding-left: 2px;
+}
+
+.week-numbers {
+  text-align: center;
+}
+
+.months [data-now="true"],
+.week-numbers [data-now="true"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.week-numbers [data-now="true"] {
+  justify-self: center;
+  min-width: 28px;
+  border-radius: 6px;
+  background: var(--line);
+}
+
+/* The browser's slider does the work, unseen: its thumb cannot glide from stop to stop. */
+.line {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) left / calc(var(--at) * 100%) no-repeat
+    var(--line-strong);
+}
+
+.line i {
+  position: absolute;
+  top: -6px;
+  left: calc(var(--at) * 100% - 8px);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
+.line,
+.line i {
+  transition: 0.3s var(--ease);
+  transition-property: left, background-size, scale;
+}
+
+/* High contrast takes backgrounds away, and these have nothing else to be seen by. */
+@media (forced-colors: active) {
+  .line,
+  .line i {
+    forced-color-adjust: none;
+  }
+
+  .button,
+  .piece,
+  .rights li,
+  .weeks > span {
+    border: 1px solid;
+  }
+
+  .row[aria-current="page"]:not(:focus-visible) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+
+/* It covers all of the weeks, so a click on a week goes there. */
+.time input {
+  --thumb: 16px;
+  grid-area: 1 / 2 / -1;
+  align-self: stretch;
+  height: 100%;
+  margin: 0 calc(50% / var(--count) - var(--thumb) / 2) 0
+    calc(-50% / var(--count) - var(--thumb) / 2);
+  appearance: none;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.time input::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+.time input::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: 100%;
+  appearance: none;
+}
+
+.time input::-moz-range-thumb {
+  width: var(--thumb);
+  height: 100%;
+  border: 0;
+}
+
+.time:has(input:hover) .line i {
+  scale: 1.15;
+}
+
+.time:has(input:focus-visible) .line i {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.time ul {
+  display: grid;
+  gap: 6px;
+}
+
+.time li {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr) var(--end);
+  column-gap: var(--gap);
+  align-items: center;
+}
+
+.time-role {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.time-role > span {
+  display: grid;
+  line-height: 18px;
+}
+
+.time-role strong {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The usual limits are one line. */
+.time-role small {
+  color: var(--ink-soft);
+  font-size: 13px;
+  text-wrap: balance;
+}
+
+.time-role[aria-current="true"] strong {
+  font-weight: 600;
+}
+
+.time-role svg {
+  width: 18px;
+  height: 18px;
+  color: color-mix(in oklab, var(--role) 72%, var(--ink));
+}
+
+/* Weeks that share a limit are one box. */
+.weeks > span {
+  display: flex;
+  height: 36px;
+  margin: 0 1.5px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--blank);
+}
+
+/* What it got, and below it a cross when it was refused something. */
+.week {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  /* Never see-through: the number covers the check with this. */
+  background: var(--blank);
+  font-size: 13px;
+  line-height: 16px;
+  transition: background 0.3s;
+}
+
+.week[data-used="true"] {
+  background: color-mix(in oklab, var(--role) 24%, var(--surface));
+}
+
+/* The number covers the check. One that is too long goes to a second line, which nobody sees. */
+.week-amount {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  height: 16px;
+  overflow: hidden;
+  background: inherit;
+}
+
+.week-amount > svg {
+  margin-block: 1px;
+}
+
+.week-amount > span {
+  min-width: 14px;
+  margin-left: -14px;
+  background: inherit;
+  text-align: center;
+}
+
+/* Numbers side by side need some room, or they read as one. Once a month there is only one. */
+.weeks:not([data-every="month"]) > span > .week:not(:only-child) .week-amount > span {
+  padding: 0 1.5px;
+}
+
+/* A long sum may go on into the edge of the card. */
+.time-total {
+  margin-right: -22px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+.time-total > * {
+  display: block;
+}
+
+/* Always one line, or the row would grow with the sum. */
+.time-total > .refused {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time-total svg {
+  margin-right: 3px;
+}
+
+/* Transactions */
+
+.time + .transactions {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.transactions > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: baseline;
+}
+
+.transactions > header p {
+  flex: 1 1 240px;
+  text-wrap: balance;
+}
+
+.transactions > header .link {
+  margin-left: auto;
+}
+
+.transactions .link {
+  font-size: 13px;
+}
+
+.transactions > ul {
+  display: grid;
+  /* Always as wide, or everything would move with every payment. */
+  grid-template-columns: 16px calc(var(--label) - 32px) 122px minmax(0, 240px) minmax(76px, 1fr) 114px;
+  column-gap: 16px;
+}
+
+.transactions li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.transactions [data-new-week="true"] {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.transactions li > button {
+  display: grid;
+  grid-column: 1 / -2;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+/* Without a signature, there is more room for how it ended. */
+.transactions li:not(:has(> a)) > button {
+  grid-column: 1 / -1;
+}
+
+.transactions li:not(:has(> a)) > button > :last-child {
+  grid-column: 5 / -1;
+}
+
+.transactions li > button > svg {
+  color: var(--ink-soft);
+  transition: rotate 0.2s;
+}
+
+.transactions [aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+
+.transactions li > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transactions li > button > span > svg {
+  vertical-align: -2px;
+}
+
+.transaction-who {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.transaction-who strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transaction-who svg {
+  width: 18px;
+  height: 18px;
+  color: color-mix(in oklab, var(--role) 72%, var(--ink));
+}
+
+.transactions a {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--ink-soft);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.transactions a:hover {
+  color: var(--ink);
+}
+
+.transaction-details {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 12px;
+  justify-items: start;
+  padding: 4px 0 16px 24px;
+  font-size: 14px;
+}
+
+.transaction-details table {
+  border-collapse: collapse;
+}
+
+.transaction-details :is(th, td) {
+  padding: 3px 24px 3px 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.transaction-details th,
+.transaction-details td:nth-child(2) {
+  color: var(--ink-soft);
+}
+
+.transaction-details pre {
+  max-height: 260px;
+  margin-top: 8px;
+  overflow: auto;
+  color: var(--ink-soft);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.transaction-details details {
+  max-width: 100%;
+}
+
+.signature {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  text-align: left;
+}
+
+.signature:hover {
+  color: var(--ink);
+}
+
+/* The role of an app, over its page */
+
+.popup-layer {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  /* Below the address of the page that asks. */
+  padding: 56px 20px 20px;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--page) 72%, transparent);
+  cursor: default;
+  animation: fade 0.2s both;
+}
+
+.popup {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  width: 100%;
+  max-width: 600px;
+  margin: 0;
+  padding: 28px 32px 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  outline: 0;
+  background: var(--surface);
+  color: inherit;
+  box-shadow: var(--shadow-lifted);
+  /* Not `both`: a transform that stays would move what is being dragged away from the mouse. */
+  animation: rise 0.35s backwards var(--ease);
+}
+
+.popup[data-wide="true"] {
+  max-width: 720px;
+}
+
+.popup > .icon-button {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+.popup > header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding-right: 32px;
+}
+
+.popup > header > .tile {
+  width: 56px;
+  height: 56px;
+  border-radius: 17px;
+}
+
+.popup h2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 32px;
+}
+
+.popup-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.signer {
+  margin-left: auto;
+  color: var(--ink-soft);
+}
+
+.big-limit > p:first-child {
+  margin-bottom: 4px;
+  font-size: 18px;
+}
+
+.big-limit > p:first-child strong {
+  font-size: 48px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.big-limit .piece {
+  height: 56px;
+}
+
+.big-limit .piece-label {
+  display: none;
+}
+
+.big-limit .soft {
+  margin-top: 8px;
+}
+
+/* A name, and what goes with it. */
+.role-lines,
+.builder {
+  border-top: 1px solid var(--line);
+}
+
+.role-lines > div,
+.builder > section {
+  display: grid;
+  grid-template-columns: 134px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.builder > section:has(> .catalog) {
+  border-bottom: 0;
+}
+
+.role-lines {
+  margin-top: 20px;
+}
+
+.role-lines dt {
+  color: var(--ink-soft);
+}
+
+.role-lines dd {
+  grid-column: 2;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.role-lines:first-child {
+  margin-top: 0;
+}
+
+.developers summary {
+  width: fit-content;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.developers ul {
+  display: grid;
+  gap: 4px;
+  padding: 8px 0 0 14px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* Your own app: its role is put together here, in the form that the other roles have */
+
+.builder > section > *,
+.test > * {
+  grid-column: 2;
+}
+
+/* In line with the first sentence next to it. */
+.builder h3,
+.test h3 {
+  grid-column: 1;
+  color: var(--ink-soft);
+  font-weight: 400;
+  line-height: 2.1;
+}
+
+/* The same reason is right below it, in red. */
+.test:has(+ .refused) .verdict {
+  display: none;
+}
+
+/* It is no part of the role. Its words are in line with the ones above. */
+.test {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 8px 16px 12px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--blank) 60%, var(--surface));
+}
+
+.test .button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 4px 0 8px;
+}
+
+.picker svg {
+  transition: rotate 0.2s;
+}
+
+.picker [aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+
+/* Only a mouse can drag. */
+@media (hover: none) {
+  .picker > span {
+    display: none;
+  }
+}
+
+.drop-area {
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-radius: 12px;
+  /* No width instead of no color: high contrast gives every outline a color. */
+  outline: 0 dashed var(--line-strong);
+  transition: outline-width 0.15s;
+}
+
+.drop-area[data-open="true"] {
+  outline-width: 2px;
+}
+
+.drop-area[data-over="true"] {
+  outline-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 8%, var(--surface));
+}
+
+.rules li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+}
+
+.rules li > .small {
+  grid-column: 1 / -1;
+  padding-bottom: 8px;
+}
+
+/* Its groups are under the name of the rules, and its permissions under the rules. */
+.builder > section > .catalog {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+}
+
+/* The words are in line with the ones above. */
+.catalog > ul {
+  margin-left: -12px;
+}
+
+.catalog button {
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.catalog-groups button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 9px;
+}
+
+.catalog button:hover {
+  background: var(--blank);
+}
+
+.catalog-groups button[aria-pressed="true"] {
+  background: var(--line);
+  font-weight: 600;
+}
+
+.catalog-entries button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 16px;
+  align-items: center;
+  width: 100%;
+  /* Its plus is right under the crosses of the rules above. */
+  padding: 5px 7px 5px 12px;
+  border-radius: 9px;
+  cursor: grab;
+}
+
+.catalog-entries button > .soft {
+  font-size: 13px;
+}
+
+.catalog-entries button > svg {
+  grid-area: 1 / 2 / span 2;
+  color: var(--ink-soft);
+}
+
+.catalog-entries button[data-dragging="true"] {
+  opacity: 0.4;
+}
+
+.chip {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--shadow-lifted);
+  cursor: grabbing;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The drawings. Each is made of a few tints of its app's color. */
+
+.art {
+  display: block;
+  height: 19cqi;
+  overflow: visible;
 }
 
 .art .solid {
@@ -1251,565 +2312,35 @@ select.blank {
   stroke-width: 2;
 }
 
-.art .ring-chart circle {
-  fill: none;
-  stroke-width: 30;
-}
-
-.art .ring-chart .solid {
-  stroke: var(--role);
-}
-
-.art .ring-chart .mid {
-  stroke: color-mix(in oklab, var(--role) 45%, var(--surface));
-}
-
-.art .ring-chart .pale {
-  stroke: color-mix(in oklab, var(--role) 20%, var(--surface));
-}
-
 .art .typing circle {
-  animation: blink 1.4s infinite both;
+  animation: blink 1.4s 3 both;
   animation-delay: calc(sibling-index() * 0.18s);
 }
 
 .art .shot {
-  animation: shoot 1.6s infinite ease-in;
+  animation: shoot 1.6s 3 ease-in;
 }
 
 @keyframes blink {
   0%,
-  60%,
-  100% {
+  60% {
     opacity: 0.25;
   }
-  30% {
+  30%,
+  100% {
     opacity: 1;
   }
 }
 
 @keyframes shoot {
-  0%,
-  30% {
+  from {
     transform: translateY(24px);
   }
   90%,
-  100% {
+  to {
     opacity: 0;
     transform: translateY(-20px);
   }
-}
-
-/* What a role may do, and what it tries */
-
-.role-card {
-  align-self: start;
-  padding: 8px 22px 20px;
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow:
-    0 1px 3px rgb(0 0 0 / 8%),
-    0 12px 32px rgb(0 0 0 / 7%);
-}
-
-.role-card header {
-  display: flex;
-  grid-column: auto;
-  gap: 14px;
-  align-items: center;
-  justify-content: start;
-  margin-top: 14px;
-}
-
-.role-card h2 {
-  font-size: 17px;
-  letter-spacing: -0.01em;
-  line-height: 1.4;
-}
-
-.role-card h2 .blank {
-  min-width: 2ch;
-  field-sizing: content;
-}
-
-.role-card h3 {
-  margin-top: 14px;
-  color: var(--ink-soft);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.role-card > .small {
-  margin-top: 10px;
-}
-
-.role-card fieldset {
-  border: 0;
-}
-
-.role-card .step-buttons {
-  margin-top: 16px;
-}
-
-.signer {
-  margin-left: auto;
-  align-self: center;
-  color: var(--ink-soft);
-  font-size: 14px;
-}
-
-/* A small popup has no room for it next to the buttons. */
-.popup[data-wide="false"] .signer {
-  flex-basis: 100%;
-  margin: 8px 0 0;
-}
-
-.picker dl {
-  margin: 8px 0;
-}
-
-.picker dl > div {
-  display: grid;
-  grid-template-columns: 92px 1fr;
-  gap: 8px;
-  padding: 5px 0;
-}
-
-.picker dt {
-  padding-top: 4px;
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
-.picker dd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin: 0;
-}
-
-.picker-about {
-  /* Two lines, so the page stays still while you look around. */
-  min-height: 3em;
-}
-
-.chip {
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: transparent;
-  font-size: 13px;
-  cursor: grab;
-  /* With a finger, tap to add. A swipe has to scroll the page. */
-  touch-action: manipulation;
-  user-select: none;
-}
-
-.chip:hover {
-  background: var(--blank);
-}
-
-.chip[data-dragging="true"] {
-  opacity: 0.3;
-}
-
-.chip.lifted {
-  border-color: transparent;
-  background: var(--primary);
-  color: var(--on-primary);
-  box-shadow: var(--shadow-lifted);
-  cursor: grabbing;
-}
-
-.home[data-dragging="true"] [data-editable="true"] {
-  outline: 1.5px dashed var(--line-strong);
-}
-
-.home[data-dragging="true"] [data-over="true"] {
-  outline: 2px solid var(--accent);
-}
-
-/* A limit: money fills it from the left, and nothing gets past the wall at its end. */
-
-.bar {
-  position: relative;
-  flex: 1;
-  height: 8px;
-  margin-right: 20px;
-  border-radius: 4px 0 0 4px;
-  background: var(--blank);
-}
-
-.bar i {
-  display: block;
-  width: calc(var(--used) * 100%);
-  height: 100%;
-  border-radius: inherit;
-  background: var(--role);
-  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* One mark for each try that fits. */
-.bar::before {
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    90deg,
-    transparent 0 calc(var(--each) * 100% - 2px),
-    var(--surface) calc(var(--each) * 100% - 2px) calc(var(--each) * 100%)
-  );
-  content: "";
-}
-
-.bar::after {
-  position: absolute;
-  top: -4px;
-  right: -3px;
-  bottom: -4px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--ink-soft);
-  content: "";
-}
-
-.bar[data-hit="true"]::after {
-  background: var(--critical);
-  animation: hit 0.5s both ease-out;
-}
-
-.bar b {
-  position: absolute;
-  top: 0;
-  left: calc(var(--used) * 100%);
-  width: min(var(--share) * 100%, (1 - var(--used)) * 100% + 18px);
-  height: 100%;
-  border-radius: 0 4px 4px 0;
-  background: var(--critical);
-  transform-origin: left;
-  animation: overflow 0.56s both ease-out;
-}
-
-@keyframes overflow {
-  0% {
-    opacity: 0.9;
-    transform: scaleX(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scaleX(0);
-  }
-}
-
-@keyframes hit {
-  20% {
-    transform: translateX(5px) scaleY(1.3);
-  }
-  50% {
-    transform: translateX(-3px);
-  }
-  75% {
-    transform: translateX(2px);
-  }
-}
-
-/* Money on its way */
-
-.flying {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.coin {
-  position: absolute;
-  top: 0;
-  left: 0;
-  padding: 3px 11px;
-  border: 1.5px solid var(--role);
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--shadow-lifted);
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.coin[data-refused="true"] {
-  border-color: var(--critical);
-  color: var(--critical);
-}
-
-.add {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  color: var(--ink-soft);
-}
-
-.add:hover {
-  color: var(--ink);
-}
-
-/* Three months, week by week */
-
-.timeline {
-  --thumb: 20px;
-  --side: 58px;
-  padding: 0 28px;
-}
-
-.now {
-  display: flex;
-  gap: 14px;
-  /* Room for the title and every app's line, so the history below stays where it is. */
-  min-height: calc(28px + (var(--lines) + 1) * 24px);
-}
-
-.now > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.now h2 {
-  margin: 0;
-  font-size: 18px;
-  letter-spacing: -0.01em;
-  animation: rise 0.35s both ease-out;
-}
-
-.now li {
-  position: relative;
-  padding-left: 16px;
-  animation: rise 0.35s both ease-out;
-}
-
-.now li::before {
-  position: absolute;
-  top: 8px;
-  left: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--role);
-  content: "";
-}
-
-.now li strong {
-  color: var(--critical);
-  font-weight: 600;
-}
-
-.play {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--primary);
-  color: var(--on-primary);
-  transition: scale 0.15s;
-}
-
-.play:hover {
-  scale: 1.06;
-}
-
-.play:active {
-  scale: 0.96;
-}
-
-.history {
-  margin-top: 16px;
-}
-
-.months,
-.weeks {
-  display: grid;
-  margin: 0 calc(var(--thumb) / 2) 0 calc(var(--side) + var(--thumb) / 2);
-}
-
-.months {
-  grid-template-columns: repeat(3, 1fr);
-  margin-bottom: 2px;
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
-.months span {
-  padding-left: 4px;
-  transition: color 0.2s;
-}
-
-.months span[data-now="true"] {
-  color: var(--ink);
-}
-
-.history-row {
-  display: flex;
-  align-items: center;
-}
-
-.history-row > span {
-  width: 44px;
-  margin-right: -44px;
-  color: var(--role);
-}
-
-.history-row > span svg {
-  display: block;
-  width: 18px;
-  height: 18px;
-  margin: 0 auto;
-}
-
-.weeks {
-  flex: 1;
-  grid-template-columns: repeat(12, 1fr);
-  padding: 0;
-  list-style: none;
-}
-
-.weeks li {
-  display: flex;
-  gap: 2px;
-  align-items: center;
-  justify-content: center;
-  height: 24px;
-  padding: 0 2px;
-}
-
-/* A little more air where a month starts. */
-.weeks li:nth-child(4n + 1) {
-  padding-left: 6px;
-}
-
-/* One bar for the whole month. */
-.weeks[data-every="month"] li {
-  grid-column: span 4;
-  padding-left: 6px;
-}
-
-.weeks i {
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--line);
-}
-
-.weeks i[data-kind="allowed"] {
-  background: var(--role);
-  transform-origin: left;
-  animation: grow 0.35s both cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* Seven days, close together. */
-.weeks[data-every="day"] li {
-  gap: 1px;
-  padding-right: 5px;
-}
-
-/* There is no room for a cross, so a day that was refused stands out of the row. */
-.weeks i[data-kind="refused"] {
-  height: 14px;
-  border-radius: 2px;
-  background: var(--critical);
-  animation: pop 0.35s both cubic-bezier(0.3, 1.6, 0.6, 1);
-}
-
-.weeks svg {
-  color: var(--critical);
-  animation: pop 0.35s both cubic-bezier(0.3, 1.6, 0.6, 1);
-}
-
-@keyframes grow {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@keyframes pop {
-  from {
-    scale: 0;
-  }
-}
-
-/* The browser's slider does the work, unseen: its thumb cannot glide from week to week. */
-
-.slide {
-  position: relative;
-  height: 32px;
-  margin-left: var(--side);
-}
-
-.slide input {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: grab;
-}
-
-.slide input:active {
-  cursor: grabbing;
-}
-
-.slide-line,
-.slide-line::before {
-  position: absolute;
-  top: 14px;
-  right: 0;
-  left: 0;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line);
-}
-
-.slide-line::before {
-  top: 0;
-  background: var(--ink);
-  content: "";
-  transform: scaleX(var(--at));
-  transform-origin: left;
-}
-
-.slide-thumb {
-  position: absolute;
-  top: 6px;
-  left: calc(var(--at) * (100% - var(--thumb)));
-  width: var(--thumb);
-  height: var(--thumb);
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-.slide-thumb,
-.slide-line::before {
-  transition: 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
-  transition-property: left, transform, scale;
-}
-
-.slide input:hover ~ .slide-thumb {
-  scale: 1.12;
-}
-
-.slide input:active ~ .slide-thumb,
-.slide input:active ~ .slide-line::before {
-  transition-duration: 0.12s;
-}
-
-.slide input:focus-visible ~ .slide-thumb {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
 }
 
 .visually-hidden {
@@ -1821,6 +2352,8 @@ select.blank {
   white-space: nowrap;
 }
 
+/* From one screen to the next */
+
 /* The mouse can go on to the next row while a page is still changing. */
 ::view-transition {
   pointer-events: none;
@@ -1828,7 +2361,7 @@ select.blank {
 
 ::view-transition-group(*) {
   animation-duration: 0.45s;
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation-timing-function: var(--ease);
 }
 
 /* The root does not change, but the next page waits for it too. */
@@ -1839,79 +2372,421 @@ select.blank {
   animation-duration: 0.2s;
 }
 
-@container (max-width: 760px) {
-  .site {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 20px;
+/* Less room for words: only "Remove", with the name for whoever listens, and always three lines. */
+@media (max-width: 1300px) {
+  .stage-buttons span > span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
   }
 
-  .site-main {
-    padding: 0;
-  }
-
-  .site-main h2 {
-    font-size: 30px;
-  }
-
-  .art {
-    max-width: 240px;
-    margin-top: 20px;
-  }
-
-  .role-card {
-    align-self: stretch;
+  .stage > header:has(+ .limit) .stage-words {
+    min-height: 144px;
   }
 }
 
-/* The page goes under the swig. Same width as in opening.ts. */
-@media (max-width: 1000px) {
+/* One below the other: the swig, the open page, then the apps. Same width as in opening.ts. */
+@media (max-width: 1200px) {
   .home {
+    grid-template-rows: auto;
     grid-template-columns: minmax(0, 1fr);
-    max-width: 680px;
+    max-width: 824px;
   }
 
-  .side {
-    position: static;
+  .right {
+    grid-area: 2 / 1;
+  }
+
+  .content[data-timed="false"] .page:has(> .site:only-child, > .ready) {
+    min-height: 0;
+  }
+
+  .ready {
+    padding: 32px 0;
+  }
+
+  .popup-layer {
+    position: fixed;
+    inset: 0;
+    padding-top: 20px;
+    overflow-y: auto;
+  }
+
+  html:has(.popup-layer) {
+    overflow: hidden;
+  }
+
+  .backdrop {
+    position: fixed;
+    border-radius: 0;
   }
 }
 
-@media (max-width: 560px) {
-  /* No room in the row. It is still there when the row is open. */
-  .receipt-signature {
+@media (max-width: 820px) {
+  .top p span {
+    display: none;
+  }
+}
+
+/* A phone: every row that was three columns wide becomes two or three lines. */
+@media (max-width: 767px) {
+  .top {
+    gap: 12px;
+    height: 56px;
+    padding: 0 16px;
+  }
+
+  .top img {
+    height: 20px;
+  }
+
+  .top p {
+    font-size: 13px;
+  }
+
+  .top .link {
     display: none;
   }
 
+  /* Only its icon. The word is still there for whoever listens. */
+  .top .button span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
   .home {
-    padding: 0 16px 40px;
+    gap: 16px;
+    padding: 0 12px 32px;
   }
 
-  .apps,
-  .timeline,
-  .transactions {
-    padding: 0 20px;
+  .page {
+    min-height: 0;
   }
 
-  .role-card {
-    padding: 4px 18px 18px;
+  .treasury,
+  .stage,
+  .below {
+    padding-inline: 16px;
   }
 
-  .picker dl > div {
-    grid-template-columns: 1fr;
-    gap: 2px;
+  .site-page {
+    grid-template-rows: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 24px 20px 28px;
   }
 
-  .now {
-    min-height: calc(28px + var(--lines) * 48px);
+  .site-page > .art {
+    grid-area: 1 / 1;
+    justify-self: start;
+    height: 120px;
   }
 
-  .weeks[data-every="day"] li {
-    gap: 0;
-    padding: 0 1px;
+  .art text {
+    display: none;
   }
 
-  .try-line {
-    flex-direction: column;
+  .site[data-banner="true"] .site-page {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    height: auto;
+    min-height: 88px;
+    padding: 12px 16px;
+  }
+
+  .site[data-banner="true"] .art {
+    display: none;
+  }
+
+  .site[data-banner="true"] .site-page:has(.investment) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .site[data-banner="true"] .site-actions {
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+
+  .stage > header {
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 8px;
+  }
+
+  .stage > header > .tile {
+    width: 48px;
+    height: 48px;
+    margin-top: 0;
+    border-radius: 15px;
+  }
+
+  .stage-buttons {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+
+  .stage-words {
+    grid-column: 1 / -1;
+  }
+
+  .stage h2 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  .stage > header:has(+ .limit) .stage-words {
+    min-height: 140px;
+  }
+
+  /* On one line, or a no would be higher than a yes. */
+  .stage-words p {
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    line-height: 22px;
+  }
+
+  .limit {
+    grid-template-columns: minmax(0, 1fr) minmax(52px, max-content);
+    column-gap: 10px;
+  }
+
+  .refused-piece .piece {
+    padding: 0 4px;
+  }
+
+  .limit-left {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .piece {
+    column-gap: 2px;
+    height: 56px;
+    font-size: 19px;
+  }
+
+  .piece svg {
+    width: 14px;
+  }
+
+  .rights {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rights:has(+ .refused-piece) {
+    grid-column: 1;
+  }
+
+  .limit:has(> .rights + .refused-piece) > .limit-left {
+    padding-top: 0;
+  }
+
+  .rights li {
+    min-height: 56px;
+  }
+
+  .limit-note {
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 10px 16px;
+    min-height: 44px;
+  }
+
+  /* What is next takes the place of this line, so that the button under it stays where it is. */
+  .limit-note:has(> .primary) > p {
+    display: none;
+  }
+
+  .verdict {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .verdict .try-buttons {
+    grid-area: auto;
+    justify-self: start;
+    margin-top: 6px;
+  }
+
+  .limit-note > :not(p) {
+    flex: 1 0 100%;
+  }
+
+  .limit-note .button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  .try {
+    padding-left: 0;
+  }
+
+  .time {
+    grid-template-rows: auto 28px 22px 24px auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .play {
+    grid-area: 1 / 1;
+    justify-self: stretch;
+    min-height: 44px;
+    margin-bottom: 8px;
+  }
+
+  .months {
+    grid-area: 2 / 1;
+  }
+
+  .line {
+    grid-area: 3 / 1;
+  }
+
+  .week-numbers {
+    grid-area: 4 / 1;
+  }
+
+  .time ul {
+    grid-area: 5 / 1;
+    gap: 12px;
+  }
+
+  .time input {
+    grid-area: 2 / 1 / 5;
+  }
+
+  .time-week,
+  .time-taken {
+    display: none;
+  }
+
+  .time li {
+    grid-template-columns: minmax(0, 1fr) max(126px, 44%);
+    row-gap: 2px;
+  }
+
+  .time li > .weeks {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  /* A long name may go on beside the sum, which never fills its column. */
+  .time-role strong {
+    margin-right: -30px;
+  }
+
+  .time-total {
+    margin-right: 0;
+    text-align: right;
+  }
+
+  .time-role small,
+  .time-total > .refused {
+    font-size: 12px;
+  }
+
+  /* A long sum may begin a little before its column. */
+  .time-total > .refused {
+    margin-left: -14px;
+  }
+
+  .transactions > ul {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+
+  .transactions li {
+    padding: 4px 0;
+  }
+
+  .transactions > header p {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .transactions > header .link {
+    padding-block: 8px;
+  }
+
+  .transactions li > button {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: 1 / 1 / auto / -1;
+    gap: 2px 8px;
+    padding-left: 24px;
+  }
+
+  .transactions li > button > svg {
+    position: absolute;
+    top: 7px;
+    left: 2px;
+  }
+
+  .transactions li > button > .soft {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .transactions li > a {
+    grid-area: 1 / 3;
+    align-self: end;
+    padding-bottom: 7px;
+  }
+
+  .popup-layer {
+    padding: 12px;
+  }
+
+  .popup {
+    padding: 20px 16px;
+  }
+
+  .popup h2 {
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  .popup-buttons .button {
+    padding-inline: 14px;
+  }
+
+  .role-lines > div {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .builder > section,
+  .test {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .builder > section > *,
+  .test > * {
+    grid-column: 1;
+  }
+
+  .builder h3,
+  .test h3 {
+    padding-top: 4px;
+    line-height: inherit;
+  }
+
+  .test {
+    padding-inline: 12px;
+  }
+
+  .catalog-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .catalog-groups button {
+    gap: 6px;
   }
 }
 
@@ -1920,6 +2795,7 @@ select.blank {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
   }
 

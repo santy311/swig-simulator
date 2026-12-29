@@ -1,33 +1,36 @@
 import { Keypair, PublicKey } from "@solana/web3.js";
+import { SLOTS_PER_UNIT } from "../chain/duration.ts";
 import type { Action } from "../swig/actions.ts";
 import { vaultAddress } from "../swig/addresses.ts";
 import { createKey, keypairFrom } from "../swig/keys.ts";
-import type { Permission, PermissionKind } from "../swig/permissions.ts";
+import { limitOf, type Permission, type PermissionKind } from "../swig/permissions.ts";
 import { type RoleView, type Token, tokenAccountOf } from "../swig/wallet.ts";
 import { defaultPermission, type PermissionDefaults } from "./catalog.ts";
-import { EMPTY_FORM } from "./composer.ts";
+import { EMPTY_FORM, subAccountKey } from "./composer.ts";
 import { type AppId, appOf, type ExampleAddresses, isFixed } from "./examples.ts";
-import { changeHabit, startTimeline } from "./guide.ts";
+import { changeHabit, startOverWith } from "./guide.ts";
 import { spendOf } from "./limits.ts";
+import { createVault, setSubAccountMoney } from "./money.ts";
+import { addressName } from "./names.ts";
 import type { SavedRole } from "./saved.ts";
 import {
-  createVault,
   type DraftPermission,
   fundContact,
   type OpenWallet,
   openWallet,
   perform,
   type RoleDraft,
-  setSubAccountMoney,
   show,
-  showNow,
+  signerOf,
   useSimulator,
   whileBusy,
 } from "./store.ts";
 import { USDC } from "./tokens.ts";
 
 const { getState, setState } = useSimulator;
-const SUB_ACCOUNT_LAMPORTS = 10_000_000_000n;
+
+/** What a sub-account starts with. */
+export const SUB_ACCOUNT_LAMPORTS = 10_000_000_000n;
 
 // What is open
 
@@ -35,22 +38,39 @@ const SUB_ACCOUNT_LAMPORTS = 10_000_000_000n;
 function open(page: string | null): void {
   setState((state) => ({
     page,
+    isRoleOpen: false,
+    isSigning: false,
     drafts: state.drafts.filter(
       (draft) => draft.roleId !== null || draft.isChanged || draft.app === page,
     ),
   }));
 }
 
+/** Somebody can still be on screen for a moment after the chain took them out. */
 export function openRole(roleId: number): void {
-  open(String(roleId));
+  if (openWallet().saved.roles.some((role) => role.id === roleId)) open(String(roleId));
 }
 
 export function openApp(id: AppId): void {
   open(id);
 }
 
+/** Time stops while somebody looks at a role. */
+export function showRole(): void {
+  setState({ isRoleOpen: true, isPlaying: false });
+}
+
+/** Closing it while it is being signed is a no. */
+export function hideRole(): void {
+  setState({ isRoleOpen: false, isSigning: false });
+}
+
+/** Who approves. What was refused before was another question. */
 export function setManager(managerId: number): void {
-  setState({ managerId });
+  setState((state) => ({
+    managerId,
+    drafts: state.drafts.map((draft) => ({ ...draft, refusal: null })),
+  }));
 }
 
 // Drafts
@@ -87,7 +107,8 @@ async function defaultsFor(
 }
 
 function freshName(base: string): string {
-  const taken = new Set(openWallet().saved.roles.map((role) => role.name));
+  const { roles, contacts } = openWallet().saved;
+  const taken = new Set(["You", ...[...roles, ...contacts].map((entry) => entry.name)]);
   if (!taken.has(base)) return base;
   let number = 2;
   while (taken.has(`${base} ${number}`)) number += 1;
@@ -107,7 +128,6 @@ export async function askToJoin(id: AppId): Promise<RoleDraft> {
     own: address.toBase58(),
     ownUsdc: tokenAccountOf(address, USDC).toBase58(),
     vault,
-    otherRoleId: otherRoleOf(wallet),
   };
   const draft: RoleDraft = {
     id: crypto.randomUUID(),
@@ -127,27 +147,52 @@ export async function askToJoin(id: AppId): Promise<RoleDraft> {
   return draft;
 }
 
-/** While it is only asking, its own address already needs a name. */
-export function withNewcomer({ saved, view }: OpenWallet, draft: RoleDraft): OpenWallet {
-  if (draft.address === null) return { saved, view };
-  const contacts = [...saved.contacts, { name: draft.name, address: draft.address }];
-  return { saved: { ...saved, contacts }, view };
+/** The swig as it will be once a draft is approved, to show what that means. */
+export function withDraft({ saved, view }: OpenWallet, draft: RoleDraft): OpenWallet {
+  const { name, app, address, key, sessionSlots, form, every } = draft;
+  const id = draft.roleId ?? Math.max(...view.roles.map((role) => role.id)) + 1;
+  const permissions = draft.permissions.map((row) => row.permission);
+  const isOther = (other: { readonly id: number }) => other.id !== id;
+  const role: SavedRole = {
+    id,
+    name,
+    app,
+    address,
+    key,
+    sessionSecret: saved.roles.find((other) => other.id === id)?.sessionSecret ?? null,
+    permissions,
+    form,
+    every,
+  };
+  const onChain: RoleView = {
+    id,
+    keyKind: key.kind,
+    address: address ?? "",
+    session: sessionSlots === null ? null : { maxSlots: sessionSlots, key: null, expiresAt: 0n },
+    permissions: permissions.map((permission) => {
+      const limit = limitOf(permission);
+      return { permission, usage: limit === null ? null : { remaining: limit, windowEnd: null } };
+    }),
+  };
+  const isKnown = address === null || saved.contacts.some((other) => other.address === address);
+  const contacts = isKnown ? saved.contacts : [...saved.contacts, { name, address }];
+  return {
+    saved: { ...saved, contacts, roles: [...saved.roles.filter(isOther), role] },
+    view: { ...view, roles: [...view.roles.filter(isOther), onChain] },
+  };
 }
 
 /** Numbered rows, so a row is still the same row once editing it has started a draft. */
-export function savedRows(role: RoleView): DraftPermission[] {
+function savedRows(role: RoleView): DraftPermission[] {
   return role.permissions.map(({ permission }, index) => ({ id: String(index), permission }));
 }
 
-/** The open draft for an existing role, starting from what is on chain now. */
-function draftOf(roleId: number): RoleDraft {
-  const { saved, view } = openWallet();
-  const existing = getState().drafts.find((draft) => draft.roleId === roleId);
-  if (existing !== undefined) return existing;
+/** A role as it is on chain now, for whoever wants to change it. */
+export function draftFrom({ saved, view }: OpenWallet, roleId: number): RoleDraft {
   const role = saved.roles.find((entry) => entry.id === roleId);
   const onChain = view.roles.find((entry) => entry.id === roleId);
   if (role === undefined || onChain === undefined) throw new Error("This role no longer exists.");
-  const draft: RoleDraft = {
+  return {
     ...role,
     id: crypto.randomUUID(),
     roleId,
@@ -156,6 +201,13 @@ function draftOf(roleId: number): RoleDraft {
     refusal: null,
     isChanged: false,
   };
+}
+
+/** The open draft for an existing role. */
+function draftOf(roleId: number): RoleDraft {
+  const existing = getState().drafts.find((draft) => draft.roleId === roleId);
+  if (existing !== undefined) return existing;
+  const draft = draftFrom(openWallet(), roleId);
   setState((state) => ({ drafts: [...state.drafts, draft] }));
   return draft;
 }
@@ -206,29 +258,48 @@ function addressOf(card: string): string | null {
   return openWallet().saved.roles.find((role) => String(role.id) === card)?.address ?? null;
 }
 
-/** The suggested size, or more when this action needs more. */
-function enoughFor(permission: Permission, action: Action): Permission {
+const PACES = {
+  day: SLOTS_PER_UNIT.days,
+  week: SLOTS_PER_UNIT.weeks,
+  month: SLOTS_PER_UNIT.months,
+};
+
+/** How often somebody comes. Every day when they do nothing by themselves. */
+function paceOf(card: string): bigint {
+  const draft = getState().drafts.find((entry) => entry.id === card);
+  const roleId = draft === undefined ? card : String(draft.roleId);
+  const role = openWallet().saved.roles.find((entry) => String(entry.id) === roleId);
+  return PACES[(role ?? draft)?.every ?? "day"];
+}
+
+/** The suggested size, or more when this action needs more, as often as it is needed. */
+function enoughFor(permission: Permission, action: Action, pace: bigint): Permission {
   if (permission.kind === "manageLocks" && action.kind === "lock") {
     return action.slots > permission.maxSlots
       ? { ...permission, maxSlots: action.slots }
       : permission;
   }
+  if (!("amount" in permission)) return permission;
   const needed = spendOf(action)?.amount ?? 0n;
-  return "amount" in permission && needed > permission.amount
-    ? { ...permission, amount: needed }
-    : permission;
+  const amount = needed > permission.amount ? needed : permission.amount;
+  return "window" in permission
+    ? { ...permission, amount, window: pace }
+    : { ...permission, amount };
 }
 
-/** With an action, the permission is about its token and large enough for it. */
+/** With an action, the permission is about what it is about, and large enough for it. */
 export async function addPermission(
   card: string,
   kind: PermissionKind,
   action: Action | null = null,
 ): Promise<void> {
   const token = action === null ? null : (spendOf(action)?.token ?? null);
-  const defaults = await defaultsFor(openWallet(), addressOf(card), token);
+  const usual = await defaultsFor(openWallet(), addressOf(card), token);
+  const defaults = action?.kind === "replaceKey" ? { ...usual, otherRoleId: action.roleId } : usual;
   const suggested = defaultPermission(kind, defaults);
-  const added = draftPermission(action === null ? suggested : enoughFor(suggested, action));
+  const added = draftPermission(
+    action === null ? suggested : enoughFor(suggested, action, paceOf(card)),
+  );
   changePermissions(card, (rows) => [...rows, added]);
 }
 
@@ -241,20 +312,32 @@ export async function changeKind(card: string, rowId: string, kind: PermissionKi
   );
 }
 
-/** Adds what a refused action was missing to the role that tried it. */
+/**
+ * A token limit only keeps the token account of whom it pays. This remembers whose it is, unless
+ * the swig on screen knows it already: that one includes whoever is only asking.
+ */
+export function rememberRecipient(onScreen: OpenWallet, address: string): void {
+  if (onScreen.saved.contacts.some((contact) => contact.address === address)) return;
+  const { saved, view } = openWallet();
+  const contact = { name: addressName(saved, view, address), address };
+  show({ ...saved, contacts: [...saved.contacts, contact] }, view);
+}
+
+/** Adds what a refused action was missing. */
 export async function applyFixes(
-  roleId: number,
+  card: string,
   kinds: readonly PermissionKind[],
   action: Action,
 ): Promise<void> {
-  for (const kind of kinds) await addPermission(String(roleId), kind, action);
+  for (const kind of kinds) await addPermission(card, kind, action);
 }
 
 // Putting it on chain
 
 /** Asks the chain to accept a draft. False when it refused, and the draft says why. */
 async function submit(draft: RoleDraft, action: Action): Promise<boolean> {
-  const { outcome, isClosed } = await perform(getState().managerId, action);
+  const signer = signerOf(openWallet(), getState().managerId);
+  const { outcome, isClosed } = await perform(signer, action);
   if (isClosed) return false;
   if (outcome.kind === "refused") {
     changeDraft(draft.id, { refusal: outcome.explanation.reason, isChanged: draft.isChanged });
@@ -263,11 +346,12 @@ async function submit(draft: RoleDraft, action: Action): Promise<boolean> {
   return true;
 }
 
-async function join(draft: RoleDraft, permissions: readonly Permission[]): Promise<void> {
+/** False when the chain refused. */
+async function join(draft: RoleDraft, permissions: readonly Permission[]): Promise<boolean> {
   const { app, address, key, sessionSlots, form, every } = draft;
   if (app === null || address === null) throw new Error("This role has nowhere to receive money.");
   await fundContact(new PublicKey(address), openWallet().saved.tokens);
-  if (!(await submit(draft, { kind: "addRole", key, sessionSlots, permissions }))) return;
+  if (!(await submit(draft, { kind: "addRole", key, sessionSlots, permissions }))) return false;
 
   const { saved, view } = openWallet();
   // Role ids only ever go up, so the newest role is the one that was just added.
@@ -287,7 +371,7 @@ async function join(draft: RoleDraft, permissions: readonly Permission[]): Promi
   const contacts = [...saved.contacts, { name, address }];
   // The transaction itself does not know what the role is called.
   const receipts = saved.receipts.map((receipt, index) =>
-    index === 0 ? { ...receipt, sentence: `let ${name} in` } : receipt,
+    index === 0 ? { ...receipt, sentence: `add ${name}` } : receipt,
   );
   show({ ...saved, roles: [...saved.roles, role], contacts, receipts }, view);
   discardDraft(draft.id);
@@ -295,32 +379,39 @@ async function join(draft: RoleDraft, permissions: readonly Permission[]): Promi
   if (appOf(app).hasSubAccount) {
     await perform(roleId, { kind: "createSubAccount", version: 2 });
     const opened = openWallet().view.subAccounts.at(-1);
-    if (opened !== undefined) await setSubAccountMoney(opened.address, SUB_ACCOUNT_LAMPORTS);
+    if (opened !== undefined) {
+      changeHabit(roleId, { form: { ...form, subAccount: subAccountKey(opened) } });
+      await setSubAccountMoney(opened.address, SUB_ACCOUNT_LAMPORTS);
+    }
   }
-  await startTimeline();
+  return true;
+}
+
+async function change(draft: RoleDraft, roleId: number, permissions: readonly Permission[]) {
+  if (!(await submit(draft, { kind: "updateRole", roleId, permissions }))) return false;
+  discardDraft(draft.id);
+  // What an example takes is part of what was approved.
+  if (isFixed(draft.app)) changeHabit(roleId, { form: draft.form });
+  return true;
 }
 
 export function saveDraft(id: string): Promise<void> {
   return whileBusy("Saving", async () => {
     const draft = getState().drafts.find((entry) => entry.id === id);
     if (draft === undefined) return;
+    const { roleId } = draft;
     const permissions = draft.permissions.map((entry) => entry.permission);
     const isAboutVault = permissions.some((permission) => permission.kind === "programScope");
-    if (isAboutVault && !openWallet().saved.hasVault) await createVault();
-    const { roleId } = draft;
-    if (roleId === null) await join(draft, permissions);
-    else if (await submit(draft, { kind: "updateRole", roleId, permissions })) {
-      discardDraft(id);
-      // What an example takes is part of what was approved.
-      if (isFixed(draft.app)) changeHabit(roleId, { form: draft.form });
-    }
-    showNow();
+    await startOverWith(async () => {
+      if (isAboutVault && !openWallet().saved.hasVault) await createVault();
+      return roleId === null ? join(draft, permissions) : change(draft, roleId, permissions);
+    });
   });
 }
 
-export function removeRole(roleId: number): Promise<void> {
-  return whileBusy("Removing", async () => {
-    await perform(getState().managerId, { kind: "removeRole", roleId });
-    showNow();
-  });
+/** Once it is signed. The popup stays open until the chain has answered, or when it says no. */
+export async function approve(id: string): Promise<void> {
+  await saveDraft(id);
+  setState({ isSigning: false });
+  if (getState().drafts.every((draft) => draft.id !== id)) hideRole();
 }
